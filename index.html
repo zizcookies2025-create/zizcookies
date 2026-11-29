@@ -182,6 +182,7 @@ body{margin:0;font-size:14px}
   <div class="wrap"><nav id="tabs">
     <a href="#today">ملخص اليوم</a>
     <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
+    <a href="#attendance" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>الحضور والانصراف</a>
     <a href="#marketing" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>التسويق<span class="chip prog" id="mktBadge" hidden></span></a>
     <a href="#orders">الطلبات اليومية</a>
     <a href="#issues">صرف المواد الأولية</a>
@@ -207,15 +208,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','tasks','items','changes'],viewer:['today','tasks','marketing','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
-const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples'],production:['orders','approve','issues','calc','changes','tasks'],rep:['orders','changes','tasks','samples'],accounting:['returns','collections','changes','tasks'],marketing:['tasks','changes'],viewer:[],none:[]};
-const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples'};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','attendance','orders','issues','calc','items','charts','changes'],rep:['today','tasks','attendance','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','attendance','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','tasks','attendance','items','changes'],viewer:['today','tasks','attendance','marketing','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance'],production:['orders','approve','issues','calc','changes','tasks','attendance'],rep:['orders','changes','tasks','samples','attendance'],accounting:['returns','collections','changes','tasks','attendance'],marketing:['tasks','changes','attendance'],viewer:['attendance'],none:[]};
+const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance'};
 let IS_OWNER=false,MYEMAIL='';
 const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
@@ -534,6 +535,62 @@ function vTasks(){
   ${groups||`<div class="card" style="text-align:center;padding:28px"><p class="muted" style="margin:0">لا توجد مهام لهذا اليوم${mgr?'. أضف مهام من النموذج تحت، أو اضغط "إضافة المهام المقترحة".':'.'}</p></div>`}`;
   if(mgr)h+=tasksAdmin();
   return h}
+/* ---------- attendance: check in / out with the phone's location, checked against the work sites ---------- */
+const attCfg=()=>{const m=S.meta.find(x=>x.id==='att-settings')||{};return {sites:m.sites||[],start:m.start||'08:00',end:m.end||'17:00',grace:m.grace==null?15:+m.grace}};
+function distM(a,b,c,d){const R=6371e3,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
+function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation){rej(new Error('nogeo'));return}
+  navigator.geolocation.getCurrentPosition(p=>res(p.coords),e=>rej(e),{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+const tOf=ts=>new Date(ts).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'});
+const mapUrl=(a,b)=>`https://www.google.com/maps?q=${(+a).toFixed(6)},${(+b).toFixed(6)}`;
+const hm=min=>{min=Math.max(0,Math.round(min));return `${Math.floor(min/60)}:${String(min%60).padStart(2,'0')}`};
+/* one person's day: first check-in, last check-out, worked minutes over in→out pairs, late minutes */
+function attDay(recs,d){const C=attCfg(),a=recs.filter(r=>r.date===d).sort((x,y)=>x.at-y.at);if(!a.length)return null;
+  let mins=0,open=null;a.forEach(r=>{if(r.type==='in'){if(open==null)open=r.at}else if(open!=null){mins+=(r.at-open)/6e4;open=null}});
+  if(open!=null&&d===todayISO())mins+=(Date.now()-open)/6e4;
+  const fin=a.find(r=>r.type==='in'),lout=[...a].reverse().find(r=>r.type==='out');
+  const [sh,sm]=C.start.split(':').map(Number),st=new Date(d+'T00:00:00');st.setHours(sh,sm+C.grace,0,0);
+  const late=fin&&fin.at>st.getTime()?Math.round((fin.at-st.getTime())/6e4)+C.grace:0;
+  return {a,fin,lout,mins,late,outside:a.filter(r=>r.inside===false).length,open:open!=null}}
+async function markAtt(type){
+  const btn=document.getElementById(type==='in'?'attIn':'attOut');if(btn){btn.disabled=true;btn.textContent='📡 جارٍ تحديد موقعك…'}
+  let c;try{c=await getPos()}catch(e){render();toast(e&&e.code===1?'لازم تسمح للتطبيق باستخدام الموقع من إعدادات الجوال، وبعدها جرّب مرة ثانية':'تعذّر تحديد موقعك. شغّل الموقع (GPS) وجرّب مرة ثانية');return}
+  const C=attCfg();let near=null;C.sites.forEach(s=>{const dd=distM(c.latitude,c.longitude,s.lat,s.lng);if(!near||dd<near.d)near={s,d:dd}});
+  const inside=near?near.d<=(+near.s.r||150)+Math.min(c.accuracy||0,100):null;
+  let note='';if(inside===false){note=await askReason('أنت خارج موقع العمل',`أقرب موقع: ${near.s.name} على بعد ${fmt(near.d)} متر. اكتب السبب (مثل: زيارة عميل، توصيل).`);if(note==null){render();return}}
+  const now=Date.now(),rec={id:'att-'+uid(),date:todayISO(),type,at:now,by:ME,byName:personName(ME),lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy||0),site:near?near.s.name:'',dist:near?near.d:null,inside,note};
+  if(await put('attendance',rec))toast(type==='in'?`تم تسجيل حضورك ${tOf(now)} ✓`:`تم تسجيل انصرافك ${tOf(now)} ✓`);else render()}
+function vAttendance(){
+  const mgr=canDecide(),C=attCfg(),today=todayISO(),mine=S.attendance.filter(r=>r.by===ME);
+  const td=attDay(mine,today),last=mine.filter(r=>r.date===today).sort((a,b)=>b.at-a.at)[0];
+  const can=canDo('attendance'),isIn=last&&last.type==='in';
+  const locCell=r=>r?`${r.inside===false?'<span class="chip low">⚠️ خارج الموقع</span>':r.inside?'<span class="chip ok">✓ داخل الموقع</span>':'<span class="chip">بدون موقع عمل محدد</span>'} <a href="${esc(mapUrl(r.lat,r.lng))}" target="_blank" rel="noopener" style="font-size:.8rem">الخريطة ↗</a>${r.dist!=null?` <span class="muted" style="font-size:.78rem">${fmt(r.dist)} م من ${esc(r.site)}</span>`:''}${r.note?`<div class="muted" style="font-size:.8rem">السبب: ${esc(r.note)}</div>`:''}`:'<span class="muted">—</span>';
+  let h=`<div class="sechead"><h2>📍 الحضور والانصراف</h2><span class="sub">يتسجّل بموقعك الجغرافي. الدوام ${esc(C.start)} – ${esc(C.end)}</span></div>
+  <section class="card" style="display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;padding:22px">
+    <div style="font-size:1.05rem">${td?`${isIn?'🟢 أنت الحين <b>في الدوام</b>':'⚪ <b>خارج الدوام</b>'} · حضور ${td.fin?tOf(td.fin.at):'—'}${td.lout?` · انصراف ${tOf(td.lout.at)}`:''} · ساعات اليوم <b>${hm(td.mins)}</b>${td.late?` · <span style="color:var(--bad)">تأخير ${fmt(td.late)} دقيقة</span>`:''}`:'ما سجّلت حضور اليوم'}</div>
+    ${can?`<div class="actions" style="justify-content:center">${isIn?`<button type="button" class="pri" id="attOut" style="font-size:1.1rem;padding:14px 26px">🏁 تسجيل انصراف</button>`:`<button type="button" class="pri" id="attIn" style="font-size:1.1rem;padding:14px 26px">📍 تسجيل حضور</button>`}</div>`:''}
+    ${C.sites.length?'':'<span class="muted" style="font-size:.85rem">ما فيه مواقع عمل محددة بعد، فيتسجّل الموقع بدون مقارنة.</span>'}
+    <span class="muted" style="font-size:.8rem">أول مرة يطلب منك الجوال السماح بالموقع، اختر "السماح".</span></section>`;
+  /* my month */
+  const mon=today.slice(0,7),myDays=[...new Set(mine.filter(r=>r.date.startsWith(mon)).map(r=>r.date))].sort().reverse();
+  h+=`<section class="sec"><h3>سجلي هذا الشهر</h3>${tbl('<th>اليوم</th><th>حضور</th><th>انصراف</th><th class="n">الساعات</th><th>تأخير</th><th>الموقع</th>',myDays.map(d=>{const x=attDay(mine,d);return `<tr><td>${esc(dayLabel(d))}</td><td>${x.fin?tOf(x.fin.at):'—'}</td><td>${x.lout?tOf(x.lout.at):x.open?'<span class="chip prog">لم ينصرف</span>':'—'}</td><td class="n">${hm(x.mins)}</td><td>${x.late?`<span class="chip low">${fmt(x.late)} د</span>`:'<span class="chip ok">في الوقت</span>'}</td><td>${x.outside?`<span class="chip low">⚠️ ${x.outside} خارج</span>`:'<span class="chip ok">✓</span>'}</td></tr>`}),'','ما فيه تسجيلات هذا الشهر.')}</section>`;
+  if(mgr){
+    const people=[...new Set(S.attendance.map(r=>r.by))].map(id=>({id,name:(S.attendance.find(r=>r.by===id)||{}).byName||personName(id)}));
+    PROFILES.filter(p=>p.role&&p.role!=='none'&&!people.some(x=>x.id===p.id)).forEach(p=>people.push({id:p.id,name:personName(p.id)}));
+    h+=`<section class="sec"><div class="sechead"><h3>حضور الموظفين · ${esc(dayLabel(day))}</h3><span class="sub">غيّر اليوم من فوق</span></div>
+    ${tbl('<th>الموظف</th><th>حضور</th><th>موقع الحضور</th><th>انصراف</th><th>موقع الانصراف</th><th class="n">الساعات</th><th>التأخير</th>',people.map(p=>{const x=attDay(S.attendance.filter(r=>r.by===p.id),day);
+      return x?`<tr><td><b>${esc(p.name)}</b></td><td>${x.fin?tOf(x.fin.at):'—'}</td><td class="wrap">${locCell(x.fin)}</td><td>${x.lout?tOf(x.lout.at):x.open?'<span class="chip prog">لم ينصرف</span>':'—'}</td><td class="wrap">${locCell(x.lout)}</td><td class="n">${hm(x.mins)}</td><td>${x.late?`<span class="chip low">${fmt(x.late)} د</span>`:'<span class="chip ok">في الوقت</span>'}</td></tr>`:`<tr><td><b>${esc(p.name)}</b></td><td colspan="6"><span class="chip low">غائب / ما سجّل</span></td></tr>`}),'','')}</section>`;
+    const m2=day.slice(0,7),rows=people.map(p=>{const rs=S.attendance.filter(r=>r.by===p.id&&r.date.startsWith(m2)),ds=[...new Set(rs.map(r=>r.date))];let mins=0,late=0,out=0;ds.forEach(d=>{const x=attDay(rs,d);mins+=x.mins;if(x.late)late++;out+=x.outside});return {p,days:ds.length,mins,late,out}});
+    h+=`<section class="sec"><h3>ملخص الشهر · ${esc(m2)}</h3>${tbl('<th>الموظف</th><th class="n">أيام الحضور</th><th class="n">مجموع الساعات</th><th class="n">متوسط اليوم</th><th class="n">أيام تأخير</th><th class="n">تسجيلات خارج الموقع</th>',rows.map(r=>`<tr><td>${esc(r.p.name)}</td><td class="n">${fmt(r.days)}</td><td class="n">${hm(r.mins)}</td><td class="n">${r.days?hm(r.mins/r.days):'—'}</td><td class="n">${fmt(r.late)}</td><td class="n">${fmt(r.out)}</td></tr>`),'','')}</section>`;
+    h+=`<section class="sec card" style="gap:10px"><div class="sechead" style="margin:0"><h3>⚙️ مواقع العمل والدوام</h3></div>
+      ${tbl('<th>الموقع</th><th>الإحداثيات</th><th class="n">النطاق</th><th></th>',C.sites.map((s,i)=>`<tr><td>${esc(s.name)}</td><td><a href="${esc(mapUrl(s.lat,s.lng))}" target="_blank" rel="noopener">${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}</a></td><td class="n">${fmt(s.r||150)} م</td><td><button type="button" class="sm ghost" data-rmsite="${i}">حذف</button></td></tr>`),'','ما فيه مواقع. أضف موقع المصنع أو الفرع.')}
+      <form class="entry" id="fSite"><div class="fld"><label for="st-n">اسم الموقع</label><input id="st-n" placeholder="مثال: المصنع" required></div>
+        <div class="fld"><label for="st-c">الإحداثيات (من خرائط قوقل) أو اضغط "موقعي الحالي"</label><input id="st-c" dir="ltr" placeholder="21.5433, 39.1728"></div>
+        <div class="fld"><label for="st-r">النطاق المسموح بالمتر</label><input id="st-r" type="number" min="30" step="10" value="150"></div>
+        <div class="actions"><button type="button" class="sm" id="siteHere">📍 موقعي الحالي</button><button class="pri" type="submit">إضافة الموقع</button></div></form>
+      <form class="entry" id="fShift"><div class="fld"><label for="sh-s">بداية الدوام</label><input id="sh-s" type="time" value="${esc(C.start)}"></div><div class="fld"><label for="sh-e">نهاية الدوام</label><input id="sh-e" type="time" value="${esc(C.end)}"></div>
+        <div class="fld"><label for="sh-g">سماحية التأخير (دقيقة)</label><input id="sh-g" type="number" min="0" value="${esc(C.grace)}"></div><div class="actions"><button class="pri" type="submit">حفظ الدوام</button></div></form></section>`}
+  return h}
+async function saveAttCfg(patch){const m=S.meta.find(x=>x.id==='att-settings')||{id:'att-settings'};return put('meta',{...m,id:'att-settings',...patch})}
 let MEDIA_LINK='';
 async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_media_code',{rotate:!!rotate});if(error||!data){toast('تعذر جلب الرابط');return}
   MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
@@ -672,7 +729,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,marketing:vMarketing}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,marketing:vMarketing,attendance:vAttendance}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
@@ -1526,6 +1583,9 @@ document.addEventListener('submit',async e=>{
   if(f==='fDaftraKey'){saveDaftraKey();return}
   if(f==='fTask'){saveTask();return}
   if(f==='fSample'){saveSample();return}
+  if(f==='fSite'){const name=val('st-n'),mm=val('st-c').match(/(-?\d{1,3}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/);if(!name||!mm){toast('اكتب اسم الموقع والإحداثيات، أو اضغط "موقعي الحالي"');return}
+    const C=attCfg();if(await saveAttCfg({sites:[...C.sites,{name,lat:+mm[1],lng:+mm[2],r:Math.max(30,num(val('st-r'))||150)}]})){clear(['st-n','st-c']);toast('تمت إضافة الموقع')}return}
+  if(f==='fShift'){if(await saveAttCfg({start:val('sh-s')||'08:00',end:val('sh-e')||'17:00',grace:Math.max(0,num(val('sh-g')))}))toast('تم حفظ الدوام');return}
   if(f==='fOrder'){
     const p=val('o-p'),q=num(val('o-q')); if(!p||q<=0){toast('اختر الصنف وأدخل كمية أكبر من صفر');return}
     if(!val('o-c')){toast('اختر المندوب صاحب الطلب');return}
@@ -1622,6 +1682,10 @@ document.addEventListener('click',async e=>{
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>{const c=byId('changes',id)||{};return c.source==='daftra'&&!needsReason(c)});let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
     await loadAll();render();toast(`تم اعتماد ${n} عملية`);return}
+  if(b.id==='attIn'||b.id==='attOut'){await markAtt(b.id==='attIn'?'in':'out');return}
+  if(b.id==='siteHere'){b.disabled=true;b.textContent='📡 جارٍ التحديد…';try{const c=await getPos();const el=document.getElementById('st-c');if(el)el.value=`${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}`;toast(`تم تحديد موقعك (دقة ${Math.round(c.accuracy)} م)`)}catch(e){toast('تعذّر تحديد الموقع. اسمح بالموقع وجرّب')}b.disabled=false;b.textContent='📍 موقعي الحالي';return}
+  if(b.dataset.rmsite!==undefined){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='حذف'}},3500);return}
+    const C=attCfg();if(await saveAttCfg({sites:C.sites.filter((_,i)=>i!==+b.dataset.rmsite)}))toast('حُذف الموقع');return}
   if(b.id==='showMediaLink'){b.disabled=true;await loadMediaLink(false);return}
   if(b.id==='copyMediaLink'){try{await navigator.clipboard.writeText(MEDIA_LINK);b.textContent='تم النسخ ✓'}catch(e){const i=document.getElementById('mediaLinkBox');if(i){i.select();toast('انسخ الرابط من الخانة')}}return}
   if(b.id==='rotateMediaLink'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد: الرابط القديم يتوقف';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='إلغاء الرابط وإنشاء جديد'}},4000);return}await loadMediaLink(true);return}
