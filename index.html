@@ -187,6 +187,7 @@ body{margin:0;font-size:14px}
     <a href="#sales">المبيعات</a>
     <a href="#returns">المرتجعات</a>
     <a href="#collections">التحصيلات</a>
+    <a href="#samples" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-1.5-3-5-4-5.5-1.5S9.5 9 12 9z"/><path d="M12 9c1.5-3 5-4 5.5-1.5S14.5 9 12 9z"/></svg>العينات</a>
     <a href="#items">الأصناف والمواد</a>
     <a href="#calc" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h4"/></svg>حاسبة الإنتاج</a>
     <a href="#targets" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>الأهداف الشهرية</a>
@@ -205,15 +206,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
-const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',viewer:'مشاهدة فقط'};
-const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','targets','changes'],accounting:['today','tasks','sales','returns','collections','targets','charts','report','changes'],viewer:['today','tasks','orders','issues','sales','returns','collections','targets','calc','items','charts','report'],none:[]};
-const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin'],production:['orders','approve','issues','calc','changes','tasks'],rep:['orders','changes','tasks'],accounting:['returns','collections','changes','tasks'],viewer:[],none:[]};
-const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks'};
+const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
+const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['tasks','items','changes'],viewer:['today','tasks','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples'],production:['orders','approve','issues','calc','changes','tasks'],rep:['orders','changes','tasks','samples'],accounting:['returns','collections','changes','tasks'],marketing:['tasks','changes'],viewer:[],none:[]};
+const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples'};
 let IS_OWNER=false,MYEMAIL='';
 const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
@@ -281,7 +282,7 @@ function materialBalance(id){
 /* ---------- storage: Supabase table public.docs (col,id,data) ---------- */
 const RAW={};COLS.forEach(c=>RAW[c]=new Map());
 /* a rep sees only rows that belong to the Daftra rep linked to their account */
-const REP_SCOPED=['sales','returns','collections','orders'];
+const REP_SCOPED=['sales','returns','collections','orders','samples'];
 function rebuild(col){let rows=expand([...RAW[col].values()]);
   if(REP_SCOPED.includes(col)&&myRole()==='rep'){const r=String((MYPROFILE&&MYPROFILE.rep)||'');rows=r?rows.filter(x=>String(x.user||'')===r):[]}
   S[col]=rows}
@@ -381,6 +382,10 @@ async function reviewChange(col,action,before,after){
   return false;
 }
 async function decideChange(id,ok){const c=byId('changes',id);if(!c||c.status!=='pending')return;
+  if(c.kind==='sample'){const why=ok?'':await askReason('سبب رفض العينة','يظهر للمندوب.',true);if(!ok&&why==null)return;
+    if(await rawPut('changes',{...c,status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:ok?'':(why||'')}))toast(ok?'تم اعتماد العينة':'تم رفض العينة');return}
+  if(c.kind==='publish'){const why=ok?'':await askReason('سبب الرفض','يظهر للموظف عشان يعدّل العمل ويرسله مرة ثانية.',true);if(!ok&&why==null)return;
+    if(await rawPut('changes',{...c,status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:ok?'':(why||'')}))toast(ok?'تم اعتماد العمل للنشر':'تم الرفض وأُبلغ الموظف');return}
   if(c.source==='daftra'){ /* already applied in Daftra; approval records the decision, rejection means it must be corrected in Daftra */
     const why=ok?'':await askReason('سبب الرفض','التعديل صار في دفترة، فلازم يتصحّح هناك. السبب يظهر للمندوب.',true);if(!ok&&why==null)return;
     if(await rawPut('changes',{...c,status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:ok?'':(why||'')+(why?' · ':'')+'يجب تصحيحه في دفترة'}))toast(ok?'تم اعتماد تعديل دفترة':'تم الرفض، وظهر للمندوب إنه لازم يصحّحه في دفترة');return}
@@ -421,11 +426,11 @@ function vChanges(){
   const card=c=>{const cur=RAW[c.col]&&RAW[c.col].get(c.docId),stale=c.status==='pending'&&c.action==='edit'&&cur&&c.before&&cur.updatedAt!==c.before.updatedAt;
     const D=c.action==='delete'?[]:diffRows(c.before,c.after);
     return `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-inline-start:4px solid ${c.status==='pending'?'var(--warn)':c.status==='approved'?'var(--good)':'var(--bad)'}">
-    <div class="sechead" style="margin:0"><b>${c.action==='delete'?'🗑️ حذف':c.action==='add'?'➕ إضافة':'✏️ تعديل'} · ${esc(COL_LABEL[c.col]||c.col)}${c.source==='daftra'?' · دفترة':''}</b><span class="chip ${ST[c.status][0]}">${ST[c.status][1]}</span></div>
-    <span>${esc(c.label||'')}</span>
+    <div class="sechead" style="margin:0"><b>${c.kind==='sample'?'🎁 عينة لعميل · المندوب '+esc(userName(c.rep)):c.kind==='publish'?'📣 طلب نشر · '+esc(c.dept||'التسويق'):`${c.action==='delete'?'🗑️ حذف':c.action==='add'?'➕ إضافة':'✏️ تعديل'} · ${esc(COL_LABEL[c.col]||c.col)}${c.source==='daftra'?' · دفترة':''}`}</b><span class="chip ${ST[c.status][0]}">${ST[c.status][1]}</span></div>
+    <span>${esc(c.label||'')}${c.link&&/^https:\/\//i.test(c.link)?` · <a href="${esc(c.link)}" target="_blank" rel="noopener"><b>فتح العمل ↗</b></a>`:''}</span>
     <span class="muted" style="font-size:.85rem">${c.source==='daftra'?`${c.actKey?'سوّاه':'انكشف في دفترة · المندوب'} <b>${esc(whoOf(c))}</b>${c.dept?` · القسم <b>${esc(c.dept)}</b>`:''}${c.when?` · ${esc(c.when.slice(5,16))}`:''}`:`طلبه <b>${esc(whoOf(c))}</b> · ${when(c.at)}`}${c.decidedAt?` · ${c.status==='approved'?'اعتمده':'رفضه'} ${esc(personName(c.decidedBy))} ${when(c.decidedAt)}`:''}${c.self?' · تعديل المدير العام':''}</span>
     ${c.action==='add'&&!c.reason&&!reasonFor(c)?'':(()=>{const R=c.source==='daftra'?reasonFor(c):null,txt=R?R.reason:c.reason;
-      return `<div style="background:${txt?'var(--accent-soft)':'color-mix(in srgb,#e8a33d 18%,transparent)'};border-radius:8px;padding:8px"><b>السبب:</b> ${txt?esc(txt):'<b>لم يُكتب السبب بعد</b>'}${R?` <span class="muted" style="font-size:.82rem">· كتبه ${esc(R.byName||personName(R.by))} ${when(R.at)}</span>`:''}
+      return `<div style="background:${txt?'var(--accent-soft)':'color-mix(in srgb,#e8a33d 18%,transparent)'};border-radius:8px;padding:8px"><b>${c.kind==='publish'?'النص المقترح / الوصف':c.kind==='sample'?'ملاحظات المندوب':'السبب'}:</b> ${txt?esc(txt):'<b>لم يُكتب السبب بعد</b>'}${R?` <span class="muted" style="font-size:.82rem">· كتبه ${esc(R.byName||personName(R.by))} ${when(R.at)}</span>`:''}
       ${c.source==='daftra'&&c.status==='pending'&&(owner||String(c.rep||'')===myRep())?` <button type="button" class="sm" data-reason="${esc(c.id)}">${txt?'تعديل السبب':'✍️ اكتب السبب'}</button>`:''}</div>`})()}
     ${D.length?tbl('<th>الحقل</th><th>قبل</th><th>بعد</th>',D.map(r=>`<tr><td>${esc(r.l)}</td><td class="wrap" style="color:var(--bad)">${esc(r.b)}</td><td class="wrap" style="color:var(--good)"><b>${esc(r.a)}</b></td></tr>`),'',''):c.action==='edit'&&!c.log?'<span class="muted">لا يوجد فرق في البيانات</span>':''}
     ${c.rejectNote?`<div class="note">سبب الرفض: ${esc(c.rejectNote)}</div>`:''}
@@ -442,8 +447,10 @@ function vChanges(){
   <div class="note info"><b>سجل النشاطات في دفترة:</b> كل إضافة أو تعديل أو حذف يسويه أي مستخدم في دفترة يطلع هنا باسمه وقسمه ووقته، وتعتمده أو ترفضه. <b>تعديلات دفترة:</b> أي معاملة (فواتير، مرتجعات، دفعات، مصروفات، سندات قبض، مشتريات، أذون مخزنية) أو عميل أو صنف يتعدل أو تنحذف في دفترة تطلع هنا تلقائيًا مع قبل وبعد، والمندوب يكتب السبب، والمدير العام يعتمد أو يرفض. الرفض يعني لازم تتصحّح في دفترة، لأن التطبيق ما يغيّر في دفترة. ولمنع التعديل من الأساس: دفترة ← الإعدادات ← الأدوار والصلاحيات، وشِل صلاحية التعديل والحذف عن الموظفين.</div>`;
 }
 /* ---------- daily tasks: the owner sets tasks per department; each person marks their own result for the day ---------- */
-const DEPTS={prod:'الإنتاج',sales:'المبيعات والمناديب',acc:'المحاسبة',store:'المستودع والمشتريات',qa:'النظافة والجودة',admin:'الإدارة'};
-const ROLE_DEPT={production:'prod',rep:'sales',accounting:'acc'};
+const DEPTS={prod:'الإنتاج',sales:'المبيعات والمناديب',acc:'المحاسبة',store:'المستودع والمشتريات',qa:'النظافة والجودة',mkt:'التسويق · تصوير المنتجات والتصميم',content:'المحتوى',media:'توليد الفيديوهات والصور',admin:'الإدارة'};
+/* work from these departments is published only after the general manager approves it */
+const PUB_DEPTS=['mkt','content','media'];
+const ROLE_DEPT={production:['prod'],rep:['sales'],accounting:['acc'],marketing:PUB_DEPTS};
 const PRI={n:['ok','عادية'],h:['prog','مهمة'],u:['low','عاجلة']};
 const TSTATE={done:['done','تم','✓'],part:['prog','جزئي','◐'],no:['low','لم يتم','✕']};
 const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -452,6 +459,9 @@ const TASK_SEED={prod:['تجهيز حسبة الإنتاج واعتمادها','
   acc:['مطابقة التحصيلات مع دفترة','مراجعة فواتير ومرتجعات اليوم','متابعة العملاء المتأخرين في السداد'],
   store:['جرد المواد المنخفضة وطلب الناقص','استلام الوارد وتسجيله'],
   qa:['تنظيف المصنع نهاية الدوام','فحص تواريخ الصلاحية'],
+  mkt:['تصوير المنتجات الجديدة','تصميم صور المنتجات للنشر','تحديث صور المنتجات في الكتالوج والمتجر'],
+  content:['كتابة محتوى منشورات اليوم','تجهيز جدول منشورات الأسبوع','الرد على التعليقات والرسائل'],
+  media:['إنتاج فيديو ريلز للمنتج','توليد صور إعلانية بالذكاء الاصطناعي','مونتاج فيديو العروض'],
   admin:['مراجعة اعتماد التعديلات','مراجعة ملخص اليوم والأهداف']};
 const taskTpls=()=>S.tasks.filter(t=>t.kind==='tpl');
 function tasksOn(d){const wd=new Date(d+'T12:00:00').getDay();
@@ -460,8 +470,25 @@ function tasksOn(d){const wd=new Date(d+'T12:00:00').getDay();
 /* each person writes their own result record, so the latest one is the task's state for that day */
 const taskMarks=(t,d)=>S.tasks.filter(x=>x.kind==='mark'&&x.ref===t.id&&x.date===d).sort((a,b)=>(b.at||0)-(a.at||0));
 const taskState=(t,d)=>taskMarks(t,d)[0]||null;
-const myDept=()=>ROLE_DEPT[myRole()]||'';
-const seesTask=t=>{const r=myRole();if(r==='owner'||r==='admin'||r==='viewer')return true;return t.assignee?t.assignee===ME:t.dept===myDept()};
+const myDepts=()=>ROLE_DEPT[myRole()]||[];
+const seesTask=t=>{const r=myRole();if(r==='owner'||r==='admin'||r==='viewer')return true;return t.assignee?t.assignee===ME:myDepts().includes(t.dept)};
+/* publish approval for a result record lives in "changes", which only the owner can decide */
+const pubReq=m=>m?S.changes.filter(c=>c.kind==='publish'&&c.docId===m.id).sort((a,b)=>(b.at||0)-(a.at||0))[0]||null:null;
+const PUBST={pending:['prog','⏳ بانتظار اعتماد الإدارة للنشر'],approved:['done','✅ معتمد للنشر'],rejected:['low','✕ مرفوض، يحتاج تعديل']};
+function askPublish(t){return new Promise(res=>{
+  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:70;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;padding:16px';
+  d.innerHTML=`<div class="card" style="max-width:460px;width:100%;display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">إرسال للاعتماد قبل النشر</h3><p class="muted" style="margin:0;font-size:.88rem">${esc(t.title)}. يوصل للمدير العام، وما يُنشر إلا بعد اعتماده.</p>
+    <label class="muted" style="font-size:.85rem">رابط الصور أو الفيديو أو التصميم (درايف، كانفا…)</label><input id="pubLink" dir="ltr" placeholder="https://" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)">
+    <label class="muted" style="font-size:.85rem">النص المقترح للنشر أو وصف العمل</label><textarea id="pubTxt" rows="4" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></textarea>
+    <span id="pubErr" style="color:var(--bad);font-size:.85rem"></span>
+    <div class="actions"><button type="button" class="pri" id="pubOk">إرسال للاعتماد</button><button type="button" id="pubCancel">إلغاء</button></div></div>`;
+  document.body.appendChild(d);d.querySelector('#pubLink').focus();
+  const done=v=>{d.remove();res(v)};
+  d.querySelector('#pubCancel').onclick=e=>{e.stopPropagation();done(null)};
+  d.querySelector('#pubOk').onclick=e=>{e.stopPropagation();const link=d.querySelector('#pubLink').value.trim(),txt=d.querySelector('#pubTxt').value.trim();
+    if(link&&!/^https:\/\//i.test(link)){d.querySelector('#pubErr').textContent='الرابط لازم يبدأ بـ https://';return}
+    if(!link&&!txt){d.querySelector('#pubErr').textContent='أضف رابط العمل أو وصفه';return}done({link,txt})};
+})}
 const freqLabel=t=>t.freq==='once'?'مرة واحدة · '+(t.date||''):t.freq==='week'?(t.days||[]).map(i=>WD[i]).join('، '):'يوميًا';
 function vTasks(){
   const mgr=canDo('tasksAdmin'),can=canDo('tasks'),future=day>todayISO();
@@ -478,7 +505,8 @@ function vTasks(){
       <div class="sechead" style="margin:0;gap:8px;flex-wrap:wrap"><b style="${s&&s.state==='done'?'text-decoration:line-through;opacity:.7':''}">${esc(t.title)}</b>
         <span class="actions" style="gap:6px">${t.pri&&t.pri!=='n'?`<span class="chip ${P[0]}">${P[1]}</span>`:''}${t.time?`<span class="chip">⏰ ${esc(t.time)}</span>`:''}${f==='all'?`<span class="chip">${esc(DEPTS[t.dept]||'')}</span>`:''}</span></div>
       <span class="muted" style="font-size:.84rem">${esc(freqLabel(t))}${t.assignee?' · المسؤول: '+esc(personName(t.assignee)):''}${t.note?' · '+esc(t.note):''}</span>
-      ${s?`<span style="font-size:.86rem"><span class="chip ${TSTATE[s.state][0]}">${TSTATE[s.state][2]} ${TSTATE[s.state][1]}</span> ${esc(s.byName||personName(s.by))} · ${when(s.at)}${s.note?' · '+esc(s.note):''}</span>`:''}
+      ${s?`<span style="font-size:.86rem"><span class="chip ${TSTATE[s.state][0]}">${TSTATE[s.state][2]} ${TSTATE[s.state][1]}</span> ${esc(s.byName||personName(s.by))} · ${when(s.at)}${s.note?' · '+esc(s.note):''}${s.link&&/^https:\/\//i.test(s.link)?` · <a href="${esc(s.link)}" target="_blank" rel="noopener">فتح العمل</a>`:''}</span>`:''}
+      ${(()=>{const pr=pubReq(s);if(!pr)return PUB_DEPTS.includes(t.dept)&&!s?'<span class="muted" style="font-size:.82rem">📣 عند الإنجاز يُرسل للمدير العام، ولا يُنشر إلا بعد اعتماده</span>':'';const P=PUBST[pr.status];return `<span style="font-size:.86rem"><span class="chip ${P[0]}">${P[1]}</span>${pr.rejectNote?' · '+esc(pr.rejectNote):''}</span>`})()}
       ${can&&!future?`<div class="actions" style="gap:6px">${Object.entries(TSTATE).map(([k,v])=>`<button type="button" class="sm${s&&s.state===k&&s.by===ME?' pri':''}" data-tstate="${esc(t.id)}" data-s="${k}">${v[2]} ${v[1]}</button>`).join('')}</div>`:''}</div>`};
   const groups=(f==='all'?depts:[f]).map(k=>{const a=list.filter(t=>t.dept===k);if(!a.length)return '';
     return `<section class="sec"><div class="sechead"><h3>${esc(DEPTS[k])}</h3><span class="actions" style="flex:1;max-width:320px;gap:8px">${bar(a)}<span class="sub">${a.filter(isDone).length} من ${a.length}</span></span></div>${a.map(row).join('')}</section>`}).join('');
@@ -508,7 +536,7 @@ function tasksAdmin(){
     <div class="fld"><label for="tk-a">المسؤول (اختياري)</label><select id="tk-a"><option value="">كل القسم</option>${people.map(p=>`<option value="${esc(p.id)}"${et&&et.assignee===p.id?' selected':''}>${esc(personName(p.id))}</option>`).join('')}</select></div>
     ${fq==='week'?`<div class="fld" style="grid-column:1/-1"><span class="muted" style="font-size:.85rem">الأيام</span><div class="actions" style="flex-wrap:wrap;gap:6px">${WD.map((w,i)=>`<button type="button" class="sm${days.includes(i)?' pri':''}" data-twd="${i}">${w}</button>`).join('')}</div></div>`:''}
     <div class="fld" style="grid-column:1/-1"><label for="tk-n">ملاحظة (اختياري)</label><input id="tk-n" value="${esc(et&&et.note)}"></div>
-    <div class="actions"><button class="pri" type="submit">${et?'حفظ التعديل':'إضافة المهمة'}</button>${tpls.length?'':'<button type="button" class="sm" id="seedTasks">إضافة المهام المقترحة لكل الأقسام</button>'}</div>
+    <div class="actions"><button class="pri" type="submit">${et?'حفظ التعديل':'إضافة المهمة'}</button>${(()=>{const miss=Object.keys(TASK_SEED).filter(k=>!tpls.some(t=>t.dept===k));return miss.length?`<button type="button" class="sm" id="seedTasks">إضافة المهام المقترحة (${esc(miss.map(k=>DEPTS[k].split(' · ')[0]).join('، '))})</button>`:''})()}</div>
   </form></section>
   <section class="sec"><div class="sechead"><h3>كل المهام</h3><span class="sub">${fmt(tpls.length)} مهمة</span></div>
   ${tbl('<th>المهمة</th><th>القسم</th><th>التكرار</th><th>الأهمية</th><th>المسؤول</th><th>الحالة</th><th></th>',tpls.map(t=>`<tr><td class="wrap">${esc(t.title)}</td><td>${esc(DEPTS[t.dept]||'')}</td><td class="wrap">${esc(freqLabel(t))}${t.time?' · '+esc(t.time):''}</td><td><span class="chip ${PRI[t.pri||'n'][0]}">${PRI[t.pri||'n'][1]}</span></td><td>${t.assignee?esc(personName(t.assignee)):'<span class="muted">كل القسم</span>'}</td><td><button type="button" class="sm ghost" data-ttoggle="${esc(t.id)}">${t.inactive?'موقوفة · تفعيل':'نشطة · إيقاف'}</button></td><td><div class="actions"><button type="button" class="sm" data-tedit="${esc(t.id)}">تعديل</button><button type="button" class="sm ghost" data-tdel="${esc(t.id)}">حذف</button></div></td></tr>`),'','لا توجد مهام بعد.')}</section>`}
@@ -521,10 +549,16 @@ async function saveTask(){
   if(await put('tasks',rec))toast(et?'تم حفظ التعديل':'تمت إضافة المهمة')}
 async function markTask(id,s){
   const t=byId('tasks',id);if(!t)return;const mine=taskMarks(t,day).find(x=>x.by===ME);
-  if(mine&&mine.state===s){if(await rawDel('tasks',mine.id))toast('أُلغي التسجيل');return}
-  let note='';if(s!=='done'){note=await askReason(s==='part'?'وش اللي ما خلص؟':'ليش ما تمت؟',t.title,true);if(note==null)return}
-  if(await put('tasks',{...(mine||{}),id:mine?mine.id:'tm-'+uid(),kind:'mark',ref:id,date:day,state:s,note,by:ME,byName:personName(ME),at:Date.now()}))toast(s==='done'?'تم تسجيل الإنجاز ✓':'تم التسجيل')}
-async function seedTasks(){let n=0;for(const [k,arr] of Object.entries(TASK_SEED))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
+  const pr=pubReq(mine);
+  if(pr&&pr.status==='approved'){toast('هذا العمل اعتمده المدير العام، ما يتغيّر');return}
+  if(mine&&mine.state===s&&!(pr&&pr.status==='rejected')){if(pr&&pr.status==='pending'){toast('بانتظار اعتماد المدير العام');return}if(await rawDel('tasks',mine.id))toast('أُلغي التسجيل');return}
+  let note='',pub=null;if(s!=='done'){note=await askReason(s==='part'?'وش اللي ما خلص؟':'ليش ما تمت؟',t.title,true);if(note==null)return}
+  else if(PUB_DEPTS.includes(t.dept)){pub=await askPublish(t);if(!pub)return}
+  const mid=mine?mine.id:'tm-'+uid();
+  if(!await put('tasks',{...(mine||{}),id:mid,kind:'mark',ref:id,date:day,state:s,note:pub?pub.txt:note,link:pub?pub.link:'',by:ME,byName:personName(ME),at:Date.now()}))return;
+  if(pub){await rawPut('changes',{id:'chg-pub-'+uid(),kind:'publish',col:'tasks',docId:mid,action:'publish',dept:DEPTS[t.dept],label:t.title+' · '+day,link:pub.link,reason:pub.txt,by:ME,byName:personName(ME),at:Date.now(),status:'pending'});toast('أُرسل للمدير العام. لا تنشره قبل الاعتماد')}
+  else toast(s==='done'?'تم تسجيل الإنجاز ✓':'تم التسجيل')}
+async function seedTasks(){let n=0;const has=new Set(taskTpls().map(t=>t.dept));for(const [k,arr] of Object.entries(TASK_SEED))if(!has.has(k))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
 function handleErr(e){
   if(e&&(e.code==='42501'||/row-level security/i.test(e.message||''))){toast('صلاحيتك لا تسمح بهذا التعديل');return}
   toast('تعذر الحفظ الآن. تحقق من الاتصال وأعد المحاولة');
@@ -577,7 +611,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
@@ -810,12 +844,80 @@ function vCollections(){
   const c=onDay('collections',day), tv=c.reduce((a,x)=>a+num(x.amount),0);
   const bm={};c.forEach(x=>{const k=METHODS[x.method]||x.method||'أخرى';bm[k]=(bm[k]||0)+num(x.amount)});
   const bc={};c.forEach(x=>{const k=x.client||'بدون اسم';bc[k]=(bc[k]||0)+num(x.amount)});
+  const mon=day.slice(0,7),mc=S.collections.filter(x=>String(x.date||'').startsWith(mon));
+  const monLbl=(()=>{try{return new Date(day+'T12:00:00').toLocaleDateString('ar',{month:'long',year:'numeric'})}catch(e){return mon}})();
+  const per=draft.colPeriod||'day';
+  const pb=(k,lb)=>`<button type="button" class="sm${per===k?' pri':''}" data-colper="${k}">${lb}</button>`;
   return `<div class="sechead"><h2>تحصيلات ${esc(dayLabel(day))}</h2><span class="sub">من دفترة</span></div>
+  <section class="sec"><div class="sechead"><h3>التحصيلات حسب المندوب · نقدي وتحويل بنكي</h3><span class="actions">${pb('day','يومي')}${pb('month','شهري · '+monLbl)}</span></div>
+  ${per==='day'?repCashTable(c,'لا توجد تحصيلات لهذا اليوم.'):repCashTable(mc,'لا توجد تحصيلات لهذا الشهر.')}</section>
+  ${per==='month'?`<section class="sec"><div class="sechead"><h3>يومًا بيوم · ${esc(monLbl)}</h3><span class="sub">اضغط على اليوم لعرض تفاصيله</span></div>${dayCashTable(mc)}</section>`:''}
   <section class="sec"><div class="sechead"><h3>تحصيلات اليوم</h3><span class="sub">${fmt(c.length)} عملية · الإجمالي ${fmt(tv)}</span></div>
   ${tbl('<th>العميل</th><th class="n">المبلغ</th><th>الطريقة</th><th>الفاتورة</th><th>المحصِّل</th><th>ملاحظة</th><th></th>',c.map(x=>`<tr><td class="wrap">${esc(x.client)}</td><td class="n">${fmt(x.amount)}</td><td>${esc(METHODS[x.method]||x.method)}</td><td>${esc(x.invoice)||'<span class="muted">—</span>'}</td><td>${esc(userName(x.user))}</td><td class="wrap">${esc(x.note)}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('collections',x.id)}</td></tr>`),c.length?`<td>الإجمالي</td><td class="n">${fmt(tv)}</td><td colspan="5"></td>`:'','لا توجد تحصيلات مسجلة لهذا اليوم.')}</section>
   <div class="grid2"><section class="sec"><h3>حسب طريقة الدفع</h3>${tbl('<th>الطريقة</th><th class="n">المبلغ</th>',Object.entries(bm).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`),'','لا يوجد.')}</section>
   <section class="sec"><h3>حسب العميل</h3>${tbl('<th>العميل</th><th class="n">المبلغ</th>',Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td class="wrap">${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`),'','لا يوجد.')}</section></div>`;
 }
+/* collections split by method: cash in hand vs bank transfers (anything else shows as "أخرى") */
+const payKind=x=>x.method==='cash'?'cash':x.method==='bank'?'bank':'other';
+function cashSplit(a,key){const R={};a.forEach(x=>{const k=key(x);const r=R[k]=R[k]||{k,cash:0,bank:0,other:0,n:0};r[payKind(x)]+=num(x.amount);r.n++});return Object.values(R)}
+function repCashTable(a,empty){
+  const rows=cashSplit(a,x=>String(x.user||'')).sort((p,q)=>(q.cash+q.bank+q.other)-(p.cash+p.bank+p.other)),oth=rows.some(r=>r.other);
+  const T=k=>rows.reduce((s,r)=>s+r[k],0),tot=T('cash')+T('bank')+T('other');
+  const pct=v=>tot?` <span class="muted" style="font-size:.8rem">${Math.round(v*100/tot)}%</span>`:'';
+  return `<div class="kpis"><div class="kpi" style="--c:var(--good)"><span class="lb">💵 نقدي</span><span class="v">${fmt(T('cash'))}</span></div><div class="kpi" style="--c:var(--accent)"><span class="lb">🏦 تحويل بنكي</span><span class="v">${fmt(T('bank'))}</span></div>${oth?`<div class="kpi"><span class="lb">أخرى</span><span class="v">${fmt(T('other'))}</span></div>`:''}<div class="kpi"><span class="lb">الإجمالي</span><span class="v">${fmt(tot)}</span></div></div>`+
+  tbl(`<th>المندوب</th><th class="n">عمليات</th><th class="n">💵 نقدي</th><th class="n">🏦 تحويل بنكي</th>${oth?'<th class="n">أخرى</th>':''}<th class="n">الإجمالي</th>`,
+    rows.map(r=>`<tr><td>${esc(userName(r.k))}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.cash)}</td><td class="n">${fmt(r.bank)}</td>${oth?`<td class="n">${fmt(r.other)}</td>`:''}<td class="n"><b>${fmt(r.cash+r.bank+r.other)}</b></td></tr>`),
+    rows.length?`<td>الإجمالي</td><td class="n">${fmt(T('n'))}</td><td class="n">${fmt(T('cash'))}${pct(T('cash'))}</td><td class="n">${fmt(T('bank'))}${pct(T('bank'))}</td>${oth?`<td class="n">${fmt(T('other'))}</td>`:''}<td class="n">${fmt(tot)}</td>`:'',empty)}
+function dayCashTable(a){
+  const rows=cashSplit(a,x=>x.date).sort((p,q)=>p.k<q.k?1:-1),oth=rows.some(r=>r.other);
+  const reps=[...new Set(a.map(x=>String(x.user||'')))];
+  return tbl(`<th>اليوم</th><th class="n">💵 نقدي</th><th class="n">🏦 تحويل بنكي</th>${oth?'<th class="n">أخرى</th>':''}<th class="n">الإجمالي</th><th>النقدي حسب المندوب</th>`,
+    rows.map(r=>{const byRep=reps.map(u=>[u,a.filter(x=>x.date===r.k&&String(x.user||'')===u&&payKind(x)==='cash').reduce((s,x)=>s+num(x.amount),0)]).filter(z=>z[1]);
+      return `<tr><td><button type="button" class="sm ghost" data-goday="${esc(r.k)}">${esc(dayLabel(r.k))}</button></td><td class="n">${fmt(r.cash)}</td><td class="n">${fmt(r.bank)}</td>${oth?`<td class="n">${fmt(r.other)}</td>`:''}<td class="n"><b>${fmt(r.cash+r.bank+r.other)}</b></td><td class="wrap" style="font-size:.85rem">${byRep.map(([u,v])=>`${esc(userName(u))}: ${fmt(v)}`).join('، ')||'<span class="muted">—</span>'}</td></tr>`}),'','لا توجد تحصيلات.')}
+/* ---------- samples: free products a rep gives a client, with the rep's notes; the general manager approves each one ---------- */
+const sampReq=x=>S.changes.filter(c=>c.kind==='sample'&&c.docId===x.id).sort((a,b)=>(b.at||0)-(a.at||0))[0]||null;
+const SAMPST={pending:['prog','⏳ بانتظار اعتماد الإدارة'],approved:['done','✅ معتمدة'],rejected:['low','✕ مرفوضة']};
+const isDaftraSample=x=>/عين(ات|ة|ه)/.test(String(x.client||''));
+function vSamples(){
+  const per=draft.sampPeriod||'day',mon=day.slice(0,7),inP=x=>per==='day'?x.date===day:String(x.date||'').startsWith(mon);
+  const mine=S.samples.filter(inP).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const dft=S.sales.filter(x=>isDaftraSample(x)&&inP(x));
+  const can=canDo('samples'),rep=myRole()==='rep',lines=draft.sampLines||[{p:'',q:''}];
+  const reps=(()=>{const m=S.meta.find(x=>x.id==='users');return m&&m.users?Object.entries(m.users).filter(([k])=>!['0','-1','-2'].includes(k)):[]})();
+  const pb=(k,lb)=>`<button type="button" class="sm${per===k?' pri':''}" data-sampper="${k}">${lb}</button>`;
+  const qtyOf=x=>(x.lines||[]).reduce((a,l)=>a+num(l.q),0);
+  const byRep={};const g=u=>byRep[u]=byRep[u]||{u,n:0,q:0,ok:0,pend:0,dn:0,dq:0};
+  mine.forEach(x=>{const r=g(String(x.user||''));r.n++;r.q+=qtyOf(x);const st=(sampReq(x)||{}).status;if(st==='approved')r.ok++;if(st==='pending')r.pend++});
+  dft.forEach(x=>{const r=g(String(x.user||''));r.dq+=num(x.qty)});new Set(dft.map(x=>x.user+'|'+x.invoice)).forEach(k=>g(k.split('|')[0]).dn++);
+  const form=can?`<section class="sec"><h3>تسجيل عينة لعميل</h3><form class="entry card" id="fSample">
+    <div class="fld"><label for="sm-c">العميل</label><input id="sm-c" list="clientList" required placeholder="اسم العميل"></div>
+    ${rep?'':`<div class="fld"><label for="sm-u">المندوب</label><select id="sm-u"><option value="">اختر المندوب</option>${reps.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>`}
+    <div class="lines" style="grid-column:1/-1">${lines.map((l,i)=>`<div class="line"><select id="sl-p-${i}" data-sline="${i}" data-k="p" aria-label="الصنف">${opt(sortByName(S.products),l.p,'اختر الصنف')}</select><input id="sl-q-${i}" data-sline="${i}" data-k="q" type="number" min="0" step="any" placeholder="الكمية" value="${esc(l.q)}" inputmode="decimal"><button type="button" class="sm ghost" data-rmsline="${i}" aria-label="إزالة">✕</button></div>`).join('')}<div><button type="button" class="sm" id="addSLine">+ صنف آخر</button></div></div>
+    <div class="fld" style="grid-column:1/-1"><label for="sm-n">ملاحظات المندوب</label><textarea id="sm-n" rows="3" placeholder="رأي العميل، فرصة طلب، موعد متابعة…" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></textarea></div>
+    <div class="actions"><button class="pri" type="submit">إرسال للاعتماد</button><span class="muted" style="font-size:.85rem">العينة ما تُعتمد إلا بعد موافقة المدير العام</span></div>
+  </form>${clientList()}</section>`:'';
+  return `<div class="sechead"><h2>العينات · ${per==='day'?esc(dayLabel(day)):esc(mon)}</h2><span class="actions">${pb('day','يومي')}${pb('month','شهري')}</span></div>
+  ${form}
+  <section class="sec"><h3>حسب المندوب</h3>${tbl('<th>المندوب</th><th class="n">عينات مسجّلة</th><th class="n">الكمية</th><th class="n">معتمدة</th><th class="n">بانتظار الاعتماد</th><th class="n">فواتير عينات في دفترة</th><th class="n">كمية دفترة</th>',Object.values(byRep).map(r=>`<tr><td>${esc(userName(r.u))}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.q)}</td><td class="n">${fmt(r.ok)}</td><td class="n">${fmt(r.pend)}</td><td class="n">${fmt(r.dn)}</td><td class="n">${fmt(r.dq)}</td></tr>`),'','لا توجد عينات في هذه الفترة.')}</section>
+  <section class="sec"><h3>العينات المسجّلة وملاحظات المناديب</h3>${mine.length?mine.map(x=>{const rq=sampReq(x),P=SAMPST[(rq||{}).status||'pending'];
+    return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${(rq||{}).status==='approved'?'var(--good)':(rq||{}).status==='rejected'?'var(--bad)':'var(--warn)'}">
+      <div class="sechead" style="margin:0"><b>🎁 ${esc(x.client)}</b><span class="chip ${P[0]}">${P[1]}</span></div>
+      <span>${(x.lines||[]).map(l=>`${esc(pName(l.p))} × ${fmt(l.q)}`).join('، ')}</span>
+      <span class="muted" style="font-size:.85rem">المندوب <b>${esc(userName(x.user))}</b> · ${esc(x.date)} · سجّلها ${esc(x.byName||personName(x.createdBy))}</span>
+      ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px"><b>ملاحظات المندوب:</b> ${esc(x.note)}</div>`:''}
+      ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}
+      ${myRole()==='owner'&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة في هذه الفترة.</p>'}</section>
+  <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة</h3><span class="sub">فواتير على عميل "عينات"</span></div>${tbl('<th>التاريخ</th><th>الفاتورة</th><th>المندوب</th><th>الصنف</th><th class="n">الكمية</th>',dft.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.invoice)}</td><td>${esc(userName(x.user))}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)}</td></tr>`),'','لا توجد فواتير عينات في هذه الفترة.')}</section>`}
+async function saveSample(){
+  const client=val('sm-c'),user=myRole()==='rep'?myRep():val('sm-u');
+  const lines=(draft.sampLines||[]).filter(l=>l.p&&num(l.q)>0).map(l=>({p:l.p,q:num(l.q)}));
+  if(!client){toast('اكتب اسم العميل');return}if(!user){toast(myRole()==='rep'?'حسابك غير مربوط باسمك في دفترة. راجع المدير العام':'اختر المندوب');return}
+  if(!lines.length){toast('أضف صنفًا وكمية');return}
+  const rec={id:'smp-'+uid(),date:day,client,user,lines,note:val('sm-n'),createdBy:ME,byName:personName(ME)};
+  draft.sampLines=[{p:'',q:''}];clear(['sm-c','sm-n']);skipRestore=true;
+  if(!await put('samples',rec))return;
+  await rawPut('changes',{id:'chg-smp-'+uid(),kind:'sample',col:'samples',docId:rec.id,action:'sample',dept:'المبيعات',label:`${client} · ${lines.map(l=>pName(l.p)+' × '+fmt(l.q)).join('، ')} · ${day}`,reason:rec.note,rep:user,by:ME,byName:personName(ME),at:Date.now(),status:'pending'});
+  toast('أُرسلت العينة للمدير العام للاعتماد')}
 function clientList(){const s=new Set();['sales','returns','collections'].forEach(c=>S[c].forEach(x=>{if(x.client)s.add(x.client)}));return `<datalist id="clientList">${[...s].slice(0,800).map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`}
 
 /* ---------- production calculator: recipe grams per piece x pieces -> grams, kg, packs ---------- */
@@ -1360,6 +1462,7 @@ document.addEventListener('submit',async e=>{
   if(f==='fInvite'){saveInvite();return}
   if(f==='fDaftraKey'){saveDaftraKey();return}
   if(f==='fTask'){saveTask();return}
+  if(f==='fSample'){saveSample();return}
   if(f==='fOrder'){
     const p=val('o-p'),q=num(val('o-q')); if(!p||q<=0){toast('اختر الصنف وأدخل كمية أكبر من صفر');return}
     if(!val('o-c')){toast('اختر المندوب صاحب الطلب');return}
@@ -1414,6 +1517,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.line!==undefined){draft.issueLines[+t.dataset.line][t.dataset.k]=t.value; if(t.dataset.k==='m')render()}
   if(t.dataset.bom!==undefined){draft.bom[+t.dataset.bom][t.dataset.k]=t.value; if(t.dataset.k==='m')render()}
+  if(t.dataset.sline!==undefined){draft.sampLines=draft.sampLines||[{p:'',q:''}];draft.sampLines[+t.dataset.sline][t.dataset.k]=t.value}
   if(t.dataset.cont!==undefined){draft.cont[+t.dataset.cont][t.dataset.k]=t.value}
   if(t.dataset.iprod!==undefined){draft.issueProds[+t.dataset.iprod][t.dataset.k]=t.value;issueFromProds();render()}
   if(t.dataset.line!==undefined&&t.dataset.k==='q'){const l=draft.issueLines[+t.dataset.line];if(l)delete l.g}
@@ -1451,6 +1555,11 @@ document.addEventListener('click',async e=>{
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>(byId('changes',id)||{}).source==='daftra');let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
     await loadAll();render();toast(`تم اعتماد ${n} عملية`);return}
+  if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
+  if(b.id==='addSLine'){draft.sampLines=[...(draft.sampLines||[{p:'',q:''}]),{p:'',q:''}];render();return}
+  if(b.dataset.rmsline!==undefined){const a=[...(draft.sampLines||[{p:'',q:''}])];a.splice(+b.dataset.rmsline,1);draft.sampLines=a.length?a:[{p:'',q:''}];document.querySelectorAll('[data-sline]').forEach(el=>el.remove());render();return}
+  if(b.dataset.colper){draft.colPeriod=b.dataset.colper;render();return}
+  if(b.dataset.goday){day=b.dataset.goday;$('#day').value=day;draft.colPeriod='day';render();window.scrollTo({top:0,behavior:'smooth'});return}
   if(b.dataset.tdept){draft.taskDept=b.dataset.tdept;render();return}
   if(b.dataset.tstate){b.disabled=true;await markTask(b.dataset.tstate,b.dataset.s);if(b.isConnected)b.disabled=false;return}
   if(b.dataset.twd!==undefined){const i=+b.dataset.twd,et=draft.editTask?byId('tasks',draft.editTask):null,a=[...(draft.taskDays||(et&&et.days)||[])];draft.taskDays=a.includes(i)?a.filter(x=>x!==i):[...a,i];render();return}
