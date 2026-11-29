@@ -395,6 +395,9 @@ async function decideChange(id,ok){const c=byId('changes',id);if(!c||c.status!==
   const why=await askReason('سبب الرفض','يظهر للموظف اللي طلب التعديل.',true);if(why==null)return;
   if(await rawPut('changes',{...c,status:'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:why}))toast('تم رفض الطلب، والبيانات باقية كما هي')}
 const isReq=c=>c.kind!=='reason';
+/* a Daftra edit or delete can only be approved once the employee (or the owner) has written why */
+const needsReason=c=>c.source==='daftra'&&c.status==='pending'&&c.action!=='add'&&!String(c.reason||'').trim()&&!reasonFor(c);
+const myReasonsDue=()=>myRep()?S.changes.filter(c=>isReq(c)&&needsReason(c)&&String(c.rep||'')===myRep()):[];
 const myRep=()=>String((MYPROFILE&&MYPROFILE.rep)||'');
 const seesChange=c=>myRole()==='owner'||c.by===ME||(c.source==='daftra'&&myRep()&&String(c.rep||'')===myRep());
 const pendingChanges=()=>S.changes.filter(c=>isReq(c)&&c.status==='pending');
@@ -421,7 +424,9 @@ function vChanges(){
     <div class="actions" style="flex-wrap:wrap"><span class="muted">الإجراء:</span>${fb('chgAct','','الكل')}${fb('chgAct','edit','✏️ تعديل')}${fb('chgAct','delete','🗑️ حذف')}
       <span class="muted" style="margin-inline-start:12px">المستخدم:</span><select id="chgUser" data-cfsel="chgUser" aria-label="المستخدم"><option value="">الكل</option>${UL.map(u=>`<option${u===fU?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>`;
   const pend=list.filter(c=>c.status==='pending'),done=list.filter(c=>c.status!=='pending').slice(0,150);
-  const bulk=owner&&pend.filter(c=>c.source==='daftra').length>1?`<button type="button" class="sm pri" id="approveAll">✓ اعتماد كل المعروض من دفترة (${fmt(pend.filter(c=>c.source==='daftra').length)})</button>`:'';
+  const ready=pend.filter(c=>c.source==='daftra'&&!needsReason(c)).length,waiting=pend.filter(needsReason).length;
+  const bulk=(owner&&ready>1?`<button type="button" class="sm pri" id="approveAll">✓ اعتماد كل المعروض اللي فيه سبب (${fmt(ready)})</button>`:'')+(waiting?` <span class="chip prog">⏳ ${fmt(waiting)} بانتظار سبب من الموظف</span>`:'');
+  const due=myReasonsDue();
   const when=ts=>ts?new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const ST={pending:['prog','بانتظار الاعتماد'],approved:['done','معتمد'],rejected:['low','مرفوض']};
   const card=c=>{const cur=RAW[c.col]&&RAW[c.col].get(c.docId),stale=c.status==='pending'&&c.action==='edit'&&cur&&c.before&&cur.updatedAt!==c.before.updatedAt;
@@ -437,8 +442,10 @@ function vChanges(){
     ${D.length?tbl('<th>الحقل</th><th>قبل</th><th>بعد</th>',D.map(r=>`<tr><td>${esc(r.l)}</td><td class="wrap" style="color:var(--bad)">${esc(r.b)}</td><td class="wrap" style="color:var(--good)"><b>${esc(r.a)}</b></td></tr>`),'',''):c.action==='edit'&&!c.log?'<span class="muted">لا يوجد فرق في البيانات</span>':''}
     ${c.rejectNote?`<div class="note">سبب الرفض: ${esc(c.rejectNote)}</div>`:''}
     ${stale?'<div class="note">تنبيه: هذا السجل تغيّر بعد إرسال الطلب. الاعتماد يكتب فوقه بالقيم الجديدة في الطلب.</div>':''}
-    ${owner&&c.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`};
-  return `<div class="sechead"><h2>اعتماد التعديلات</h2><span class="sub">${owner?'أي تعديل أو حذف، في التطبيق أو في دفترة، يحتاج سبب واعتمادك':'تعديلاتك وحذفك، في التطبيق أو في دفترة، يحتاج سبب واعتماد المدير العام'}</span></div>
+    ${owner&&c.status==='pending'?`<div class="actions">${needsReason(c)?`<button type="button" class="sm" disabled title="الموظف لازم يكتب السبب أول">⏳ بانتظار سبب من الموظف</button>`:`<button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button>`}<button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`};
+  if(!owner)pend.sort((a,b)=>(needsReason(b)&&String(b.rep||'')===myRep()?1:0)-(needsReason(a)&&String(a.rep||'')===myRep()?1:0));
+  return `${due.length?`<div class="note" style="font-weight:700;font-size:1rem">✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج تكتب سببه. ما يعتمده المدير العام إلا بعد السبب. اضغط "اكتب السبب" تحت كل واحد.</div>`:''}
+  <div class="sechead"><h2>اعتماد التعديلات</h2><span class="sub">${owner?'أي تعديل أو حذف، في التطبيق أو في دفترة، يحتاج سبب واعتمادك':'تعديلاتك وحذفك، في التطبيق أو في دفترة، يحتاج سبب واعتماد المدير العام'}</span></div>
   <div class="card actions" style="justify-content:space-between"><span class="muted" style="font-size:.88rem">🔄 بيانات دفترة تتحدّث تلقائيًا كل 10 دقائق${sync&&sync.lastRun?` · آخر تحديث ${when(sync.lastRun)}`:' · لم يتم أول تحديث بعد'}</span>${owner?`<button type="button" class="sm pri" id="syncDaftra">تحديث من دفترة الآن</button>`:''}</div>
   <div class="kpis"><div class="kpi" style="--c:var(--warn)"><span class="lb">بانتظار الاعتماد</span><span class="v">${fmt(pend.length)}</span></div>
     <div class="kpi" style="--c:var(--good)"><span class="lb">معتمد</span><span class="v">${fmt(list.filter(c=>c.status==='approved').length)}</span></div>
@@ -666,6 +673,7 @@ function render(){
   const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,marketing:vMarketing}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
+  if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
   else h+=V();
@@ -1282,14 +1290,14 @@ function vUsers(){
   ${daftraKeySection()}
   ${invitesSection(repList)}
   <section class="sec"><div class="sechead"><h3>المستخدمون المسجلون</h3><span class="sub">${fmt(P.length)} مستخدم</span></div>
-  ${tbl('<th>الاسم</th><th>رقم الجوال / الإيميل</th><th>الدور</th><th>المندوب في دفترة</th><th>تاريخ التسجيل</th><th></th>',P.map(p=>{const own=p.role==='owner',me=p.id===ME;return `<tr${p.role==='none'?' style="background:var(--warn-soft)"':''}>
+  ${tbl('<th>الاسم</th><th>رقم الجوال / الإيميل</th><th>الدور</th><th>اسمه في دفترة</th><th>تاريخ التسجيل</th><th></th>',P.map(p=>{const own=p.role==='owner',me=p.id===ME;return `<tr${p.role==='none'?' style="background:var(--warn-soft)"':''}>
     <td><input id="pf-n-${esc(p.id)}" data-pf="${esc(p.id)}" data-k="name" value="${esc(p.name||'')}" style="min-width:140px">${p.role==='none'?'<br><span class="chip prog">بانتظار الصلاحية</span>':''}</td>
     <td dir="ltr" style="text-align:start">${esc(showLogin(p.email))}</td>
     <td>${own?'<b>المالك</b>':`<select data-pf="${esc(p.id)}" data-k="role" aria-label="الدور"><option value="none"${p.role==='none'?' selected':''}>بدون صلاحية</option>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${p.role===k?' selected':''}>${v}</option>`).join('')}</select>`}</td>
     <td><select data-pf="${esc(p.id)}" data-k="rep" aria-label="المندوب"><option value="">—</option>${repList.map(([k,v])=>`<option value="${esc(k)}"${p.rep===k?' selected':''}>${esc(v)}</option>`).join('')}</select></td>
     <td class="muted">${seen(p.created_at)}</td>
     <td><div class="actions">${!me&&!own?`<input id="np-${esc(p.id)}" type="text" placeholder="كلمة مرور مؤقتة" style="width:130px" autocomplete="off"><button type="button" class="sm" data-setpw="${esc(p.id)}">تعيين كلمة المرور</button>`:''}${own||me?'':`<button type="button" class="sm ghost del" data-rmprofile="${esc(p.id)}">إزالة</button>`}</div></td></tr>`}),'','لا يوجد مستخدمون بعد.')}</section>
-  <div class="grid2"><section class="sec"><h3>مناديب دفترة</h3>${tbl('<th>المندوب</th><th>مرتبط بـ</th>',repList.map(([k,v])=>{const l=linked(k);return `<tr><td>${esc(v)}</td><td>${l?`<span class="chip ok">${esc(l.name||l.email)}</span> <span class="muted">${esc(l.role==='owner'?'المالك':ROLES[l.role]||'')}</span>`:'<span class="chip prog">لم يُربط بعد</span>'}</td></tr>`}),'','')}</section>
+  <div class="grid2"><section class="sec"><h3>موظفو دفترة</h3>${tbl('<th>الموظف</th><th>مرتبط بـ</th>',repList.map(([k,v])=>{const l=linked(k);return `<tr><td>${esc(v)}</td><td>${l?`<span class="chip ok">${esc(l.name||l.email)}</span> <span class="muted">${esc(l.role==='owner'?'المالك':ROLES[l.role]||'')}</span>`:'<span class="chip prog">لم يُربط بعد</span>'}</td></tr>`}),'','')}</section>
   <section class="sec"><h3>الأدوار</h3>${tbl('<th>الدور</th><th>ماذا يستطيع</th>',[`<tr><td><b>المالك (أنت)</b></td><td class="wrap">كل شيء، وإدارة الصلاحيات</td></tr>`,...Object.entries(ROLES).map(([k,v])=>`<tr><td><b>${v}</b></td><td class="wrap">${ROLE_DESC[k]}</td></tr>`)],'','')}</section></div>
   <section class="sec card"><h3>كلمة المرور</h3><span class="muted" style="font-size:.85rem">كل مستخدم يختار كلمة مروره بنفسه ولا أحد يستطيع قراءتها. إذا نسيها، اكتب له كلمة مرور مؤقتة في الجدول أعلاه واضغط "تعيين كلمة المرور"، وأبلغه بها، وهو يغيّرها بعد دخوله من زر "تغيير كلمة مروري".</span><div><button type="button" class="sm" id="changeMyPin">تغيير كلمة مروري</button></div></section>
   <section class="sec card"><h3>مهلة الخروج التلقائي</h3><div class="actions"><label for="idle" class="muted">يخرج المستخدم من التطبيق بعد عدم النشاط لمدة</label><select id="idle" style="width:auto">${[5,10,15,30,60,120,480].map(n=>`<option value="${n}"${idleMin()===n?' selected':''}>${n>=60?n/60+' ساعة':n+' دقيقة'}</option>`).join('')}</select></div></section>`;
@@ -1303,10 +1311,10 @@ function invitesSection(repList){
     <div class="fld"><label for="iv-phone">رقم الجوال</label><input id="iv-phone" type="tel" inputmode="tel" placeholder="05xxxxxxxx" required dir="ltr"></div>
     <div class="fld"><label for="iv-name">الاسم</label><input id="iv-name" required></div>
     <div class="fld"><label for="iv-role">الصلاحية</label><select id="iv-role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k==='rep'?' selected':''}>${v}</option>`).join('')}</select></div>
-    <div class="fld"><label for="iv-rep">المندوب في دفترة</label><select id="iv-rep"><option value="">—</option>${repList.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>
+    <div class="fld"><label for="iv-rep">اسمه في دفترة (للمناديب إجباري، وللباقي عشان يكتبون أسباب تعديلاتهم)</label><select id="iv-rep"><option value="">—</option>${repList.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>
     <div class="actions"><button class="pri" type="submit">تسجيل الرقم</button></div>
   </form>
-  ${tbl('<th>رقم الجوال</th><th>الاسم</th><th>الصلاحية</th><th>المندوب</th><th>الحالة</th><th></th>',INVITES.map(iv=>{const p=reg(iv.phone);return `<tr><td dir="ltr" style="text-align:start">${esc('0'+String(iv.phone).slice(3))}</td><td>${esc(iv.name||'')}</td><td>${esc(ROLES[iv.role]||iv.role)}</td><td>${iv.rep?esc(userName(iv.rep)):'<span class="muted">—</span>'}</td>
+  ${tbl('<th>رقم الجوال</th><th>الاسم</th><th>الصلاحية</th><th>اسمه في دفترة</th><th>الحالة</th><th></th>',INVITES.map(iv=>{const p=reg(iv.phone);return `<tr><td dir="ltr" style="text-align:start">${esc('0'+String(iv.phone).slice(3))}</td><td>${esc(iv.name||'')}</td><td>${esc(ROLES[iv.role]||iv.role)}</td><td>${iv.rep?esc(userName(iv.rep)):'<span class="muted">—</span>'}</td>
     <td>${p?'<span class="chip ok">أنشأ حسابه</span>':'<span class="chip prog">لم يسجّل بعد</span>'}</td>
     <td><button type="button" class="sm ghost del" data-rminvite="${esc(iv.phone)}">حذف</button></td></tr>`}),'','لم تسجّل أي رقم بعد.')}</section>`;
 }
@@ -1405,7 +1413,7 @@ setInterval(()=>{if(LOCKED||mode!=='cloud')return;if(Date.now()-lastAct>idleMin(
 function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||showLogin(p.email)||'مستخدم'):'مستخدم'}
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
-  {const pc=pendingChanges().filter(seesChange).length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=pc}}
+  {const own=myRole()==='owner',pc=own?pendingChanges().filter(seesChange).length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}}
   {const mb=$('#mktBadge');if(mb){const n=myRole()==='owner'?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
   {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
   const pl=$('#permLink');if(pl)pl.hidden=myRole()!=='owner';
@@ -1605,7 +1613,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.reason){await addReason(b.dataset.reason);return}
   if(b.dataset.cf){draft[b.dataset.cf]=b.dataset.v;if(b.dataset.cf==='chgDept')draft.chgUser='';const u=document.getElementById('chgUser');if(u)u.remove();render();return}
   if(b.id==='approveAll'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
-    b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>(byId('changes',id)||{}).source==='daftra');let n=0;
+    b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>{const c=byId('changes',id)||{};return c.source==='daftra'&&!needsReason(c)});let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
     await loadAll();render();toast(`تم اعتماد ${n} عملية`);return}
   if(b.id==='showMediaLink'){b.disabled=true;await loadMediaLink(false);return}
