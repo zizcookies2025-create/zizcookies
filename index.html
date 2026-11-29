@@ -495,7 +495,8 @@ function vTasks(){
   const mgr=canDo('tasksAdmin'),can=canDo('tasks'),future=day>todayISO();
   const all=tasksOn(day).filter(seesTask),f=draft.taskDept||'all';
   const st=t=>taskState(t,day),isDone=t=>(st(t)||{}).state==='done';
-  const depts=Object.keys(DEPTS).filter(k=>all.some(t=>t.dept===k));
+  /* every department always shows as a tab, even on a day it has no tasks */
+  const R0=myRole(),depts=R0==='owner'||R0==='admin'||R0==='viewer'?Object.keys(DEPTS):Object.keys(DEPTS).filter(k=>myDepts().includes(k)||all.some(t=>t.dept===k));
   const list=f==='all'?all:all.filter(t=>t.dept===f);
   const pct=a=>a.length?Math.round(a.filter(isDone).length*100/a.length):0;
   const bar=a=>`<div style="height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px;flex:1"><div style="height:100%;width:${pct(a)}%;background:var(--good)"></div></div>`;
@@ -509,7 +510,9 @@ function vTasks(){
       ${s?`<span style="font-size:.86rem"><span class="chip ${TSTATE[s.state][0]}">${TSTATE[s.state][2]} ${TSTATE[s.state][1]}</span> ${esc(s.byName||personName(s.by))} · ${when(s.at)}${s.note?' · '+esc(s.note):''}${s.link&&/^https:\/\//i.test(s.link)?` · <a href="${esc(s.link)}" target="_blank" rel="noopener">فتح العمل</a>`:''}</span>`:''}
       ${(()=>{const pr=pubReq(s);if(!pr)return PUB_DEPTS.includes(t.dept)&&!s?'<span class="muted" style="font-size:.82rem">📣 عند الإنجاز يُرسل للمدير العام، ولا يُنشر إلا بعد اعتماده</span>':'';const P=PUBST[pr.status];return `<span style="font-size:.86rem"><span class="chip ${P[0]}">${P[1]}</span>${pr.rejectNote?' · '+esc(pr.rejectNote):''}</span>`})()}
       ${can&&!future?`<div class="actions" style="gap:6px">${Object.entries(TSTATE).map(([k,v])=>`<button type="button" class="sm${s&&s.state===k&&s.by===ME?' pri':''}" data-tstate="${esc(t.id)}" data-s="${k}">${v[2]} ${v[1]}</button>`).join('')}</div>`:''}</div>`};
-  const groups=(f==='all'?depts:[f]).map(k=>{const a=list.filter(t=>t.dept===k);if(!a.length)return '';
+  const groups=(f==='all'?depts:[f]).map(k=>{const a=list.filter(t=>t.dept===k);
+    if(!a.length){if(f==='all')return '';const up=taskTpls().filter(t=>t.dept===k&&!t.inactive&&(t.freq!=='once'||t.date>day)).length;
+      return `<section class="sec"><div class="sechead"><h3>${esc(DEPTS[k])}</h3></div><div class="card" style="text-align:center;padding:24px;display:flex;flex-direction:column;gap:10px;align-items:center"><p class="muted" style="margin:0">لا توجد مهام لهذا القسم اليوم${up?` · عنده ${fmt(up)} مهمة في أيام ثانية (غيّر اليوم من فوق)`:''}.</p>${mgr&&TASK_SEED[k]&&!taskTpls().some(t=>t.dept===k)?`<button type="button" class="sm pri" data-seeddept="${k}">إضافة المهام المقترحة لـ${esc(DEPTS[k])}</button>`:''}</div></section>`}
     return `<section class="sec"><div class="sechead"><h3>${esc(DEPTS[k])}</h3><span class="actions" style="flex:1;max-width:320px;gap:8px">${bar(a)}<span class="sub">${a.filter(isDone).length} من ${a.length}</span></span></div>${a.map(row).join('')}</section>`}).join('');
   let h=`<div class="sechead"><h2>المهام اليومية · ${esc(dayLabel(day))}</h2><span class="sub">${mgr?'حدّد مهام كل قسم، وكل موظف يسجّل إنجازه':'مهام قسمك لهذا اليوم. سجّل: تم أو جزئي أو لم يتم'}</span></div>
   <div class="kpis"><div class="kpi" style="--c:var(--good)"><span class="lb">المنجز</span><span class="v">${fmt(all.filter(isDone).length)} / ${fmt(all.length)}</span></div>
@@ -559,7 +562,7 @@ async function markTask(id,s){
   if(!await put('tasks',{...(mine||{}),id:mid,kind:'mark',ref:id,date:day,state:s,note:pub?pub.txt:note,link:pub?pub.link:'',by:ME,byName:personName(ME),at:Date.now()}))return;
   if(pub){await rawPut('changes',{id:'chg-pub-'+uid(),kind:'publish',col:'tasks',docId:mid,action:'publish',dept:DEPTS[t.dept],label:t.title+' · '+day,link:pub.link,reason:pub.txt,by:ME,byName:personName(ME),at:Date.now(),status:'pending'});toast('أُرسل للمدير العام. لا تنشره قبل الاعتماد')}
   else toast(s==='done'?'تم تسجيل الإنجاز ✓':'تم التسجيل')}
-async function seedTasks(){let n=0;const has=new Set(taskTpls().map(t=>t.dept));for(const [k,arr] of Object.entries(TASK_SEED))if(!has.has(k))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
+async function seedTasks(only){let n=0;const has=new Set(taskTpls().map(t=>t.dept));for(const [k,arr] of Object.entries(TASK_SEED))if(!has.has(k)&&(!only||k===only))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
 function handleErr(e){
   if(e&&(e.code==='42501'||/row-level security/i.test(e.message||''))){toast('صلاحيتك لا تسمح بهذا التعديل');return}
   toast('تعذر الحفظ الآن. تحقق من الاتصال وأعد المحاولة');
@@ -1567,6 +1570,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.tedit){draft.editTask=b.dataset.tedit;draft.taskFreq=null;draft.taskDays=null;['tk-t','tk-d','tk-p','tk-f','tk-dt','tk-tm','tk-a','tk-n'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});render();window.scrollTo({top:document.getElementById('fTask').offsetTop-120,behavior:'smooth'});return}
   if(b.id==='cancelTask'){draft.editTask=null;draft.taskFreq=null;draft.taskDays=null;skipRestore=true;render();return}
   if(b.id==='seedTasks'){b.disabled=true;await seedTasks();return}
+  if(b.dataset.seeddept){b.disabled=true;await seedTasks(b.dataset.seeddept);return}
   if(b.dataset.ttoggle){const t=byId('tasks',b.dataset.ttoggle);if(t&&await put('tasks',{...t,inactive:!t.inactive}))toast(t.inactive?'تم تفعيل المهمة':'تم إيقاف المهمة');return}
   if(b.dataset.tdel){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد الحذف';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='حذف'}},3500);return}
     const id=b.dataset.tdel;if(await rawDel('tasks',id)){for(const m of S.tasks.filter(x=>x.kind==='mark'&&x.ref===id))await rawDel('tasks',m.id);toast('حُذفت المهمة')}return}
