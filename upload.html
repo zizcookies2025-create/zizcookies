@@ -89,7 +89,7 @@ input[type=text],textarea{width:100%;font:inherit;padding:10px;border:1px solid 
     <section class="card" id="listCard" hidden>
       <h2>الملفات <span class="muted" id="sum"></span></h2>
       <div class="items" id="items"></div>
-      <div class="btns"><button class="btn pri" id="send" type="button" disabled>رفع المطابق للتسويق</button><button class="btn" id="clear" type="button">مسح القائمة</button></div>
+      <div class="btns"><button class="btn pri" id="send" type="button" disabled>رفع التصاميم للتسويق</button><button class="btn" id="clear" type="button">مسح القائمة</button></div>
       <div class="bar" id="bar" hidden><i></i></div>
       <div id="out"></div>
     </section>
@@ -160,17 +160,20 @@ const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.9));
 async function analyze(file){
   const it={file,name:file.name,type:file.type,size:file.size,checks:[],ok:false,designs:[],url:URL.createObjectURL(file)};
   const add=(ok,txt)=>it.checks.push({ok,txt});
-  const isImg=IMG_T.includes(file.type),isVid=VID_T.includes(file.type);
-  if(!isImg&&!isVid){add(false,'الصيغة غير مقبولة ('+(file.type||'غير معروفة')+'). المقبول: JPG/PNG/WEBP أو MP4/MOV');return it}
-  it.kind=isImg?'image':'video';
+  /* iPhone photos can arrive as HEIC or with no type: any image the browser can open is accepted and re-saved as JPEG */
+  const isVid=VID_T.includes(file.type)||/\.(mp4|mov)$/i.test(file.name);
+  const isImg=!isVid&&(/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name));
+  if(!isImg&&!isVid){add(false,'الملف مو صورة ولا فيديو');return it}
+  it.kind=isImg?'image':'video';if(isVid&&!VID_T.includes(file.type))it.type=/\.mov$/i.test(file.name)?'video/quicktime':'video/mp4';
   try{
     if(isImg){
       const img=await loadImg(it.url),w=img.naturalWidth,h=img.naturalHeight,q=quality(img,w,h);
       it.specs={w,h,mb:+(file.size/MB).toFixed(1),bright:q.bright,sharp:q.sharp};
-      add(file.size<=20*MB,`الحجم ${it.specs.mb} ميجا ${file.size<=20*MB?'':'(الحد 20)'}`);
+      it.reencode=!IMG_T.includes(file.type)||file.size>20*MB;
+      add(true,`الحجم ${it.specs.mb} ميجا${it.reencode?' (يتحوّل JPEG تلقائيًا)':''}`);
       add(Math.min(w,h)>=1080,`الدقة ${w}×${h}${Math.min(w,h)>=1080?'':' (أقل من 1080)'}`);
       add(q.bright>=45&&q.bright<=247,q.bright<45?'الصورة مظلمة، صوّر بإضاءة أكثر':q.bright>247?'الصورة محروقة من الإضاءة':'الإضاءة مناسبة');
-      add(q.sharp>=60,q.sharp>=60?'الصورة حادة وواضحة':'الصورة مهزوزة أو غير واضحة، ثبّت الجوال وصوّر مرة ثانية');
+      add(q.sharp>=30,q.sharp>=30?'الصورة حادة وواضحة':'الصورة مهزوزة أو غير واضحة، ثبّت الجوال وصوّر مرة ثانية');
       it.src=img;it.sw=w;it.sh=h;
     }else{
       const v=await loadVideo(it.url),w=v.videoWidth,h=v.videoHeight,d=v.duration;
@@ -181,8 +184,12 @@ async function analyze(file){
       add(d>=5&&d<=90,`المدة ${Math.round(d)} ثانية${d<5?' (أقل من 5)':d>90?' (أكثر من 90)':''}`);
       if(w&&h){await seek(v,Math.min(1,d/3));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);it.src=c;it.sw=w;it.sh=h}
     }
-  }catch(e){add(false,it.kind==='video'?'ما قدرنا نقرأ الفيديو. صوّره بصيغة MP4 أو من كاميرا الجوال مباشرة':'ما قدرنا نقرأ الصورة')}
-  it.ok=it.checks.length>0&&it.checks.every(c=>c.ok);
+  }catch(e){add(false,it.kind==='video'?'ما قدرنا نقرأ الفيديو. افتح الرابط من نفس الجوال اللي صوّر فيه':'ما قدرنا نقرأ الصورة. افتح الرابط من نفس الجوال اللي صوّر فيه');it.broken=true}
+  /* matching files are approved by the link; anything readable that misses a spec still gets designed and goes to the manager to review */
+  it.pass=it.checks.length>0&&it.checks.every(c=>c.ok);
+  it.ok=!it.broken&&!!it.src&&!(it.kind==='video'&&it.size>50*MB);
+  if(it.kind==='video'&&it.size>50*MB)it.checks.push({ok:false,txt:'الفيديو أكبر من 50 ميجا، قصّه أو صوّره أقصر'});
+  if(it.specs){it.specs.pass=it.pass;it.specs.issues=it.checks.filter(c=>!c.ok).map(c=>c.txt)}
   if(it.ok)await makeDesigns(it);
   return it}
 async function makeDesigns(it){const title=$('#title').value.trim();
@@ -191,11 +198,11 @@ async function makeDesigns(it){const title=$('#title').value.trim();
 
 function render(){
   $('#listCard').hidden=!ITEMS.length;
-  const ok=ITEMS.filter(i=>i.ok&&!i.sent).length;$('#sum').textContent=`· ${ITEMS.length} ملف · ${ok} مطابق`;
+  const ok=ITEMS.filter(i=>i.ok&&!i.sent).length,pass=ITEMS.filter(i=>i.ok&&i.pass&&!i.sent).length;$('#sum').textContent=`· ${ITEMS.length} ملف · ${pass} مطابق · ${ok-pass} لمراجعة الإدارة`;
   $('#send').disabled=!ok;
   $('#items').innerHTML=ITEMS.map((it,i)=>`<div class="item card" style="padding:10px">
     ${it.kind==='video'?`<video class="pv" src="${it.url}" muted playsinline></video>`:`<img class="pv" src="${it.url}" alt="">`}
-    <div><b style="word-break:break-all">${esc(it.name)}</b> ${it.sent?'<span class="tag ok">تم الرفع ✓</span>':it.ok?'<span class="tag ok">مطابق للمواصفات</span>':it.checks.length?'<span class="tag no">غير مطابق، ما راح يُرفع</span>':'<span class="tag wait">جارٍ الفحص…</span>'}
+    <div><b style="word-break:break-all">${esc(it.name)}</b> ${it.sent?'<span class="tag ok">تم الرفع ✓</span>':it.ok&&it.pass?'<span class="tag ok">مطابق للمواصفات ✓</span>':it.ok?'<span class="tag wait">غير مطابق، يتصمّم ويروح لمراجعة الإدارة</span>':it.checks.length?'<span class="tag no">ما يمكن رفعه</span>':'<span class="tag wait">جارٍ الفحص…</span>'}
       <ul class="chk">${it.checks.map(c=>`<li class="${c.ok?'ok':'no'}">${esc(c.txt)}</li>`).join('')}</ul>
       ${it.designs.length?`<div class="muted">التصاميم الجاهزة:</div><div class="designs">${it.designs.map(d=>`<figure><img src="${d.preview}" alt=""><figcaption>${esc(d.f)}</figcaption></figure>`).join('')}</div>`:''}
     </div></div>`).join('')}
@@ -214,7 +221,9 @@ $('#send').onclick=async()=>{
   const todo=ITEMS.filter(i=>i.ok&&!i.sent);if(!todo.length)return;
   const btn=$('#send');btn.disabled=true;$('#bar').hidden=false;const bar=$('#bar i');$('#out').innerHTML='';
   try{
-    for(const it of todo)for(const d of it.designs)d.blob=await toBlob(d.canvas);
+    for(const it of todo){for(const d of it.designs)d.blob=await toBlob(d.canvas);
+      if(it.reencode){const s=Math.min(1,4096/Math.max(it.sw,it.sh)),c=document.createElement('canvas');c.width=Math.round(it.sw*s);c.height=Math.round(it.sh*s);c.getContext('2d').drawImage(it.src,0,0,c.width,c.height);
+        it.file=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));it.type='image/jpeg';it.size=it.file.size}}
     const req=[];todo.forEach(it=>{req.push({type:it.type,size:it.size,kind:'orig'});it.designs.forEach(d=>req.push({type:'image/jpeg',size:d.blob.size,kind:'design'}))});
     const {files}=await call({action:'sign',files:req});
     let k=0;const total=req.length,step=()=>{bar.style.width=Math.round(++k*100/total)+'%'};

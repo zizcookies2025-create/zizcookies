@@ -543,7 +543,7 @@ function vMarketing(){
     const L=(c.links||[]).filter(d=>safe(d.url));
     if(L.length>1||(L.length&&c.mediaKind==='video'))h+=`<div style="display:flex;gap:6px;flex-wrap:wrap">${L.map(d=>`<a href="${esc(d.url)}" target="_blank" rel="noopener" style="text-align:center;font-size:.72rem;color:var(--muted);text-decoration:none"><img src="${esc(d.url)}" alt="" loading="lazy" style="height:84px;border-radius:6px;border:1px solid var(--line);display:block">${esc(d.f)}</a>`).join('')}</div>`;
     if(c.mediaKind==='image'&&safe(c.media))h+=`<a href="${esc(c.media)}" target="_blank" rel="noopener" style="font-size:.8rem">الصورة الأصلية ↗</a>`;
-    if(c.specs&&c.specs.w)h+=`<span class="muted" style="font-size:.75rem">✓ مطابق للمواصفات · ${esc(c.specs.w)}×${esc(c.specs.h)}${c.specs.sec?` · ${esc(c.specs.sec)} ث`:''} · ${esc(c.specs.mb)} ميجا</span>`;
+    if(c.specs&&c.specs.w)h+=c.specs.pass===false?`<div class="note" style="margin:0;font-size:.8rem">⚠️ غير مطابق للمواصفات، يحتاج مراجعتك: ${esc((c.specs.issues||[]).join('، '))}</div>`:`<span class="muted" style="font-size:.75rem">✓ مطابق للمواصفات · ${esc(c.specs.w)}×${esc(c.specs.h)}${c.specs.sec?` · ${esc(c.specs.sec)} ث`:''} · ${esc(c.specs.mb)} ميجا</span>`;
     return h};
   const card=c=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px">
     ${c.mediaKind==='video'?'':isImg(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><img src="${esc(c.link)}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>`:c.link&&/^https:\/\//i.test(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><b>فتح العمل ↗</b></a>`:''}
