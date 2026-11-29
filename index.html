@@ -418,7 +418,7 @@ function vChanges(){
   const fb=(k,v,lb,n)=>`<button type="button" class="sm${(draft[k]||'')===v?' pri':''}" data-cf="${k}" data-v="${esc(v)}">${esc(lb)}${n?` <span class="chip prog">${n}</span>`:''}</button>`;
   const filters=`<div class="card" style="display:flex;flex-direction:column;gap:8px">
     <div class="actions" style="flex-wrap:wrap"><span class="muted">القسم:</span>${fb('chgDept','','الكل',cntP(all))}${DL.map(d=>fb('chgDept',d,d,cntP(all.filter(c=>deptOf(c)===d)))).join('')}</div>
-    <div class="actions" style="flex-wrap:wrap"><span class="muted">الإجراء:</span>${fb('chgAct','','الكل')}${fb('chgAct','add','➕ إضافة')}${fb('chgAct','edit','✏️ تعديل')}${fb('chgAct','delete','🗑️ حذف')}
+    <div class="actions" style="flex-wrap:wrap"><span class="muted">الإجراء:</span>${fb('chgAct','','الكل')}${fb('chgAct','edit','✏️ تعديل')}${fb('chgAct','delete','🗑️ حذف')}
       <span class="muted" style="margin-inline-start:12px">المستخدم:</span><select id="chgUser" data-cfsel="chgUser" aria-label="المستخدم"><option value="">الكل</option>${UL.map(u=>`<option${u===fU?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>`;
   const pend=list.filter(c=>c.status==='pending'),done=list.filter(c=>c.status!=='pending').slice(0,150);
   const bulk=owner&&pend.filter(c=>c.source==='daftra').length>1?`<button type="button" class="sm pri" id="approveAll">✓ اعتماد كل المعروض من دفترة (${fmt(pend.filter(c=>c.source==='daftra').length)})</button>`:'';

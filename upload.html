@@ -78,8 +78,10 @@ input[type=text],textarea{width:100%;font:inherit;padding:10px;border:1px solid 
     <section class="card">
       <h2>بياناتك</h2>
       <label for="by">اسمك</label><input id="by" type="text" maxlength="60" placeholder="اسم المصوّر أو المصمم" autocomplete="name">
-      <label for="title">اسم المنتج أو عنوان المنشور (يُكتب على التصميم)</label><input id="title" type="text" maxlength="60" placeholder="مثال: بوكس ميكس 7 حبات">
-      <label for="note">ملاحظة أو نص مقترح للنشر (اختياري)</label><textarea id="note" rows="3" maxlength="600"></textarea>
+      <label for="title">اسم المنتج بس (يُكتب على التصميم)</label><input id="title" type="text" maxlength="32" placeholder="مثال: بيتي فور فاخر">
+      <label for="note">ملاحظات وطلبات للإدارة والمصمم (ما تنكتب على التصميم)</label><textarea id="note" rows="3" maxlength="600" placeholder="مثال: نص مقترح للنشر، أو ملاحظة على الصورة"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.92rem;margin-top:10px"><input id="cutbg" type="checkbox" checked style="width:20px;height:20px"> ✂️ إزالة الخلفية تلقائيًا ووضع المنتج على خلفية الهوية</label>
+      <span class="muted">أول مرة تاخذ دقيقة لتحميل أداة الإزالة، وبعدها أسرع.</span>
       <div class="btns">
         <label class="btn pri" style="margin:0">📷 صوّر الحين<input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden></label>
         <label class="btn" style="margin:0">🖼️ اختر من الجهاز<input id="pick" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple hidden></label>
@@ -96,6 +98,11 @@ input[type=text],textarea{width:100%;font:inherit;padding:10px;border:1px solid 
   </div>
 </main>
 
+<script type="module">
+/* background removal runs on the device (open-source @imgly/background-removal, AGPL; this page's source is public on GitHub) */
+window.ZIZ_BG=async(blob,onp)=>{const m=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  return m.removeBackground(blob,{model:'isnet_quint8',output:{format:'image/png'},progress:onp})};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
@@ -192,8 +199,44 @@ async function analyze(file){
   if(it.specs){it.specs.pass=it.pass;it.specs.issues=it.checks.filter(c=>!c.ok).map(c=>c.txt)}
   if(it.ok)await makeDesigns(it);
   return it}
+/* cut the product out (on a 1600px copy to keep phones fast) and crop to what is left */
+async function cutout(it){
+  if(it.cut!==undefined)return it.cut;it.cut=null;
+  if(!window.ZIZ_BG){return null}
+  try{const s=Math.min(1,1600/Math.max(it.sw,it.sh)),c=document.createElement('canvas');c.width=Math.round(it.sw*s);c.height=Math.round(it.sh*s);c.getContext('2d').drawImage(it.src,0,0,c.width,c.height);
+    const small=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+    it.stage='✂️ جارٍ إزالة الخلفية…';render();
+    const png=await window.ZIZ_BG(small,(k,cur,tot)=>{if(/fetch/.test(k)&&tot){it.stage=`⬇️ تحميل أداة الإزالة ${Math.round(cur*100/tot)}%`;render()}});
+    const img=await loadImg(URL.createObjectURL(png));
+    const w=img.naturalWidth,h=img.naturalHeight,t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=0,y1=0,n=0;
+    for(let y=0;y<h;y+=2)for(let xx=0;xx<w;xx+=2){if(d[(y*w+xx)*4+3]>40){n++;if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(n<(w*h/4)*.03){it.stage='';return null}   /* almost nothing kept: keep the photo design */
+    const cw=x1-x0+1,ch=y1-y0+1,o=document.createElement('canvas');o.width=cw;o.height=ch;o.getContext('2d').drawImage(t,x0,y0,cw,ch,0,0,cw,ch);
+    it.cut=o;it.stage='';return o}
+  catch(e){it.stage='';return null}}
+/* clean design: product on the brand backdrop with a soft shadow, crimson bar with title and seal */
+function designClean(cut,W,H,title){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createRadialGradient(W/2,H*.42,W*.05,W/2,H*.45,Math.max(W,H)*.75);g.addColorStop(0,'#fffaf3');g.addColorStop(1,'#ecdcc8');x.fillStyle=g;x.fillRect(0,0,W,H);
+  const story=H/W>1.6,safeB=story?H*.10:0,bar=Math.max(H*.15,W*.2),top=story?H*.09:H*.05;
+  /* product area */
+  const aw=W*.9,ah=H-bar-safeB-top-H*.04,s=Math.min(aw/cut.width,ah/cut.height),dw=cut.width*s,dh=cut.height*s,dx=(W-dw)/2,dy=top+(ah-dh)/2+H*.02;
+  x.save();x.fillStyle='rgba(60,25,20,.18)';x.filter=`blur(${Math.round(W*.02)}px)`;x.beginPath();x.ellipse(W/2,dy+dh-dh*.01,dw*.42,Math.max(10,dh*.05),0,0,Math.PI*2);x.fill();x.restore();
+  x.save();x.shadowColor='rgba(60,25,20,.22)';x.shadowBlur=W*.03;x.shadowOffsetY=W*.012;x.drawImage(cut,dx,dy,dw,dh);x.restore();
+  /* bottom bar */
+  const by=H-bar-safeB;x.fillStyle='#8c1d40';x.fillRect(0,by,W,bar+safeB);x.fillStyle='#c9a13b';x.fillRect(0,by,W,W*.006);
+  const ls=bar*.72,lx=W-W*.05-ls,ly=by+(bar-ls)/2;
+  if(LOGO){x.beginPath();x.arc(lx+ls/2,ly+ls/2,ls/2,0,Math.PI*2);x.fillStyle='#fff';x.fill();x.drawImage(LOGO,lx+ls*.06,ly+ls*.06,ls*.88,ls*.88)}
+  x.direction='rtl';x.textAlign='right';const tx=lx-W*.04,maxW=tx-W*.05,t=title||'زيز كوكيز';
+  let fs=W*.068;x.font=`800 ${fs}px Tajawal,"Segoe UI",Tahoma,sans-serif`;while(x.measureText(t).width>maxW&&fs>W*.035){fs-=2;x.font=`800 ${fs}px Tajawal,"Segoe UI",Tahoma,sans-serif`}
+  x.fillStyle='#fff';x.fillText(t,tx,by+bar*.5);
+  x.font=`600 ${W*.034}px Tajawal,"Segoe UI",Tahoma,sans-serif`;x.fillStyle='#e6c46a';x.fillText('زيز كوكيز · ZIZCOOKIES',tx,by+bar*.5+W*.058);
+  x.strokeStyle='rgba(201,161,59,.8)';x.lineWidth=W*.004;const ins=W*.025;x.strokeRect(ins,ins,W-2*ins,by-ins);
+  return c}
 async function makeDesigns(it){const title=$('#title').value.trim();
-  it.designs=it.kind==='image'?FORMATS.map(F=>({f:F.f,canvas:design(it.src,it.sw,it.sh,F.w,F.h,title,false)})):[{f:'غلاف الريلز 9:16',canvas:design(it.src,it.sw,it.sh,1080,1920,title,true)}];
+  const cut=it.kind==='image'&&$('#cutbg').checked?await cutout(it):null;
+  it.designs=it.kind==='image'?FORMATS.map(F=>({f:F.f+(cut?' · بدون خلفية':''),canvas:cut?designClean(cut,F.w,F.h,title):design(it.src,it.sw,it.sh,F.w,F.h,title,false)})):[{f:'غلاف الريلز 9:16',canvas:design(it.src,it.sw,it.sh,1080,1920,title,true)}];
   for(const d of it.designs)d.preview=d.canvas.toDataURL('image/jpeg',.6)}
 
 function render(){
@@ -202,7 +245,7 @@ function render(){
   $('#send').disabled=!ok;
   $('#items').innerHTML=ITEMS.map((it,i)=>`<div class="item card" style="padding:10px">
     ${it.kind==='video'?`<video class="pv" src="${it.url}" muted playsinline></video>`:`<img class="pv" src="${it.url}" alt="">`}
-    <div><b style="word-break:break-all">${esc(it.name)}</b> ${it.sent?'<span class="tag ok">تم الرفع ✓</span>':it.ok&&it.pass?'<span class="tag ok">مطابق للمواصفات ✓</span>':it.ok?'<span class="tag wait">غير مطابق، يتصمّم ويروح لمراجعة الإدارة</span>':it.checks.length?'<span class="tag no">ما يمكن رفعه</span>':'<span class="tag wait">جارٍ الفحص…</span>'}
+    <div><b style="word-break:break-all">${esc(it.name)}</b> ${it.sent?'<span class="tag ok">تم الرفع ✓</span>':it.ok&&it.pass?'<span class="tag ok">مطابق للمواصفات ✓</span>':it.ok?'<span class="tag wait">غير مطابق، يتصمّم ويروح لمراجعة الإدارة</span>':it.checks.length?'<span class="tag no">ما يمكن رفعه</span>':'<span class="tag wait">جارٍ الفحص…</span>'}${it.stage?` <span class="tag wait">${esc(it.stage)}</span>`:''}
       <ul class="chk">${it.checks.map(c=>`<li class="${c.ok?'ok':'no'}">${esc(c.txt)}</li>`).join('')}</ul>
       ${it.designs.length?`<div class="muted">التصاميم الجاهزة:</div><div class="designs">${it.designs.map(d=>`<figure><img src="${d.preview}" alt=""><figcaption>${esc(d.f)}</figcaption></figure>`).join('')}</div>`:''}
     </div></div>`).join('')}
@@ -214,6 +257,7 @@ $('#cam').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 $('#pick').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 $('#clear').onclick=()=>{ITEMS=[];$('#out').innerHTML='';render()};
 $('#title').onchange=async()=>{for(const it of ITEMS)if(it.ok&&!it.sent)await makeDesigns(it);render()};
+$('#cutbg').onchange=$('#title').onchange;
 
 $('#send').onclick=async()=>{
   const by=$('#by').value.trim();if(!by){$('#by').focus();$('#out').innerHTML='<div class="msg no">اكتب اسمك أول</div>';return}
