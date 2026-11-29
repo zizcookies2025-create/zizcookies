@@ -399,7 +399,7 @@ const isReq=c=>c.kind!=='reason';
 const needsReason=c=>c.source==='daftra'&&c.status==='pending'&&c.action!=='add'&&!String(c.reason||'').trim()&&!reasonFor(c);
 const myReasonsDue=()=>myRep()?S.changes.filter(c=>isReq(c)&&needsReason(c)&&String(c.rep||'')===myRep()):[];
 const myRep=()=>String((MYPROFILE&&MYPROFILE.rep)||'');
-const seesChange=c=>myRole()==='owner'||c.by===ME||(c.source==='daftra'&&myRep()&&String(c.rep||'')===myRep());
+const seesChange=c=>myRole()==='owner'||myRole()==='admin'||c.by===ME||(c.source==='daftra'&&myRep()&&String(c.rep||'')===myRep());
 const pendingChanges=()=>S.changes.filter(c=>isReq(c)&&c.status==='pending');
 /* reasons for Daftra edits are separate small records, so a rep can add one without being able to change the request itself */
 function reasonFor(c){const r=S.changes.filter(x=>x.kind==='reason'&&x.ref===c.id).sort((a,b)=>(b.at||0)-(a.at||0))[0];return r||null}
