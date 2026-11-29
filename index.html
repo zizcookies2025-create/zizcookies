@@ -181,6 +181,7 @@ body{margin:0;font-size:14px}
   </div>
   <div class="wrap"><nav id="tabs">
     <a href="#today">ملخص اليوم</a>
+    <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
     <a href="#orders">الطلبات اليومية</a>
     <a href="#issues">صرف المواد الأولية</a>
     <a href="#sales">المبيعات</a>
@@ -204,15 +205,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','orders','issues','calc','items','charts','changes'],rep:['today','orders','sales','returns','collections','targets','changes'],accounting:['today','sales','returns','collections','targets','charts','report','changes'],viewer:['today','orders','issues','sales','returns','collections','targets','calc','items','charts','report'],none:[]};
-const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes'],production:['orders','approve','issues','calc','changes'],rep:['orders','changes'],accounting:['returns','collections','changes'],viewer:[],none:[]};
-const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes'};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','targets','changes'],accounting:['today','tasks','sales','returns','collections','targets','charts','report','changes'],viewer:['today','tasks','orders','issues','sales','returns','collections','targets','calc','items','charts','report'],none:[]};
+const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin'],production:['orders','approve','issues','calc','changes','tasks'],rep:['orders','changes','tasks'],accounting:['returns','collections','changes','tasks'],viewer:[],none:[]};
+const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks'};
 let IS_OWNER=false,MYEMAIL='';
 const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
@@ -427,6 +428,90 @@ function vChanges(){
   <section class="sec"><h3>السجل</h3>${done.length?done.map(card).join(''):'<p class="muted">لا يوجد سجل بعد.</p>'}</section>
   <div class="note info"><b>تعديلات دفترة:</b> أي معاملة (فواتير، مرتجعات، دفعات، مصروفات، سندات قبض، مشتريات، أذون مخزنية) أو عميل أو صنف يتعدل أو تنحذف في دفترة تطلع هنا تلقائيًا مع قبل وبعد، والمندوب يكتب السبب، والمدير العام يعتمد أو يرفض. الرفض يعني لازم تتصحّح في دفترة، لأن التطبيق ما يغيّر في دفترة. ولمنع التعديل من الأساس: دفترة ← الإعدادات ← الأدوار والصلاحيات، وشِل صلاحية التعديل والحذف عن الموظفين.</div>`;
 }
+/* ---------- daily tasks: the owner sets tasks per department; each person marks their own result for the day ---------- */
+const DEPTS={prod:'الإنتاج',sales:'المبيعات والمناديب',acc:'المحاسبة',store:'المستودع والمشتريات',qa:'النظافة والجودة',admin:'الإدارة'};
+const ROLE_DEPT={production:'prod',rep:'sales',accounting:'acc'};
+const PRI={n:['ok','عادية'],h:['prog','مهمة'],u:['low','عاجلة']};
+const TSTATE={done:['done','تم','✓'],part:['prog','جزئي','◐'],no:['low','لم يتم','✕']};
+const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const TASK_SEED={prod:['تجهيز حسبة الإنتاج واعتمادها','صرف المواد الأولية حسب الحسبة','تنظيف وتعقيم أدوات ومكان الإنتاج','فحص حرارة الأفران والثلاجات','تغليف وتجهيز طلبات المناديب'],
+  sales:['تسجيل طلبات العملاء قبل الساعة 4 العصر','زيارة العملاء حسب خط السير','تحصيل المبالغ المستحقة','تسليم المرتجعات للمصنع'],
+  acc:['مطابقة التحصيلات مع دفترة','مراجعة فواتير ومرتجعات اليوم','متابعة العملاء المتأخرين في السداد'],
+  store:['جرد المواد المنخفضة وطلب الناقص','استلام الوارد وتسجيله'],
+  qa:['تنظيف المصنع نهاية الدوام','فحص تواريخ الصلاحية'],
+  admin:['مراجعة اعتماد التعديلات','مراجعة ملخص اليوم والأهداف']};
+const taskTpls=()=>S.tasks.filter(t=>t.kind==='tpl');
+function tasksOn(d){const wd=new Date(d+'T12:00:00').getDay();
+  return taskTpls().filter(t=>!t.inactive&&(t.freq==='once'?t.date===d:(t.since||'')<=d&&(t.freq!=='week'||(t.days||[]).includes(wd))))
+    .sort((a,b)=>({u:0,h:1,n:2}[a.pri||'n']-{u:0,h:1,n:2}[b.pri||'n'])||String(a.time||'99').localeCompare(String(b.time||'99'))||String(a.title).localeCompare(String(b.title),'ar'))}
+/* each person writes their own result record, so the latest one is the task's state for that day */
+const taskMarks=(t,d)=>S.tasks.filter(x=>x.kind==='mark'&&x.ref===t.id&&x.date===d).sort((a,b)=>(b.at||0)-(a.at||0));
+const taskState=(t,d)=>taskMarks(t,d)[0]||null;
+const myDept=()=>ROLE_DEPT[myRole()]||'';
+const seesTask=t=>{const r=myRole();if(r==='owner'||r==='admin'||r==='viewer')return true;return t.assignee?t.assignee===ME:t.dept===myDept()};
+const freqLabel=t=>t.freq==='once'?'مرة واحدة · '+(t.date||''):t.freq==='week'?(t.days||[]).map(i=>WD[i]).join('، '):'يوميًا';
+function vTasks(){
+  const mgr=canDo('tasksAdmin'),can=canDo('tasks'),future=day>todayISO();
+  const all=tasksOn(day).filter(seesTask),f=draft.taskDept||'all';
+  const st=t=>taskState(t,day),isDone=t=>(st(t)||{}).state==='done';
+  const depts=Object.keys(DEPTS).filter(k=>all.some(t=>t.dept===k));
+  const list=f==='all'?all:all.filter(t=>t.dept===f);
+  const pct=a=>a.length?Math.round(a.filter(isDone).length*100/a.length):0;
+  const bar=a=>`<div style="height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px;flex:1"><div style="height:100%;width:${pct(a)}%;background:var(--good)"></div></div>`;
+  const fb=(k,lb,a)=>`<button type="button" class="sm${f===k?' pri':''}" data-tdept="${k}">${lb} <span class="muted" style="font-size:.8rem">${a.filter(isDone).length}/${a.length}</span></button>`;
+  const when=ts=>ts?new Date(ts).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}):'';
+  const row=t=>{const s=st(t),P=PRI[t.pri||'n'];
+    return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${s?(s.state==='done'?'var(--good)':s.state==='part'?'var(--warn)':'var(--bad)'):'var(--line)'}">
+      <div class="sechead" style="margin:0;gap:8px;flex-wrap:wrap"><b style="${s&&s.state==='done'?'text-decoration:line-through;opacity:.7':''}">${esc(t.title)}</b>
+        <span class="actions" style="gap:6px">${t.pri&&t.pri!=='n'?`<span class="chip ${P[0]}">${P[1]}</span>`:''}${t.time?`<span class="chip">⏰ ${esc(t.time)}</span>`:''}${f==='all'?`<span class="chip">${esc(DEPTS[t.dept]||'')}</span>`:''}</span></div>
+      <span class="muted" style="font-size:.84rem">${esc(freqLabel(t))}${t.assignee?' · المسؤول: '+esc(personName(t.assignee)):''}${t.note?' · '+esc(t.note):''}</span>
+      ${s?`<span style="font-size:.86rem"><span class="chip ${TSTATE[s.state][0]}">${TSTATE[s.state][2]} ${TSTATE[s.state][1]}</span> ${esc(s.byName||personName(s.by))} · ${when(s.at)}${s.note?' · '+esc(s.note):''}</span>`:''}
+      ${can&&!future?`<div class="actions" style="gap:6px">${Object.entries(TSTATE).map(([k,v])=>`<button type="button" class="sm${s&&s.state===k&&s.by===ME?' pri':''}" data-tstate="${esc(t.id)}" data-s="${k}">${v[2]} ${v[1]}</button>`).join('')}</div>`:''}</div>`};
+  const groups=(f==='all'?depts:[f]).map(k=>{const a=list.filter(t=>t.dept===k);if(!a.length)return '';
+    return `<section class="sec"><div class="sechead"><h3>${esc(DEPTS[k])}</h3><span class="actions" style="flex:1;max-width:320px;gap:8px">${bar(a)}<span class="sub">${a.filter(isDone).length} من ${a.length}</span></span></div>${a.map(row).join('')}</section>`}).join('');
+  let h=`<div class="sechead"><h2>المهام اليومية · ${esc(dayLabel(day))}</h2><span class="sub">${mgr?'حدّد مهام كل قسم، وكل موظف يسجّل إنجازه':'مهام قسمك لهذا اليوم. سجّل: تم أو جزئي أو لم يتم'}</span></div>
+  <div class="kpis"><div class="kpi" style="--c:var(--good)"><span class="lb">المنجز</span><span class="v">${fmt(all.filter(isDone).length)} / ${fmt(all.length)}</span></div>
+    <div class="kpi" style="--c:var(--warn)"><span class="lb">جزئي</span><span class="v">${fmt(all.filter(t=>(st(t)||{}).state==='part').length)}</span></div>
+    <div class="kpi" style="--c:var(--bad)"><span class="lb">لم يتم</span><span class="v">${fmt(all.filter(t=>(st(t)||{}).state==='no').length)}</span></div>
+    <div class="kpi"><span class="lb">بدون تسجيل</span><span class="v">${fmt(all.filter(t=>!st(t)).length)}</span></div></div>
+  ${depts.length>1?`<div class="card actions" style="flex-wrap:wrap"><span class="muted">القسم:</span>${fb('all','الكل',all)}${depts.map(k=>fb(k,DEPTS[k],all.filter(t=>t.dept===k))).join('')}</div>`:''}
+  ${future?'<div class="note info">هذا يوم قادم. تقدر تشوف المهام، والتسجيل يكون في يومها.</div>':''}
+  ${groups||`<div class="card" style="text-align:center;padding:28px"><p class="muted" style="margin:0">لا توجد مهام لهذا اليوم${mgr?'. أضف مهام من النموذج تحت، أو اضغط "إضافة المهام المقترحة".':'.'}</p></div>`}`;
+  if(mgr)h+=tasksAdmin();
+  return h}
+function tasksAdmin(){
+  const et=draft.editTask?byId('tasks',draft.editTask):null,fq=draft.taskFreq||(et&&et.freq)||'daily';
+  const days=draft.taskDays||(et&&et.days)||[];
+  const people=PROFILES.filter(p=>p.role&&p.role!=='none');
+  const tpls=taskTpls().sort((a,b)=>String(a.dept).localeCompare(String(b.dept))||String(a.title).localeCompare(String(b.title),'ar'));
+  return `<section class="sec"><div class="sechead"><h2>${et?'تعديل مهمة':'إضافة مهمة'}</h2>${et?'<button type="button" class="sm" id="cancelTask">إلغاء التعديل</button>':''}</div>
+  <form class="entry card" id="fTask">
+    <div class="fld" style="grid-column:1/-1"><label for="tk-t">المهمة</label><input id="tk-t" required placeholder="مثال: تنظيف خط الإنتاج" value="${esc(et&&et.title)}"></div>
+    <div class="fld"><label for="tk-d">القسم</label><select id="tk-d">${Object.entries(DEPTS).map(([k,v])=>`<option value="${k}"${(et?et.dept:draft.taskDept&&draft.taskDept!=='all'?draft.taskDept:'prod')===k?' selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="fld"><label for="tk-p">الأهمية</label><select id="tk-p">${Object.entries(PRI).map(([k,v])=>`<option value="${k}"${((et&&et.pri)||'n')===k?' selected':''}>${v[1]}</option>`).join('')}</select></div>
+    <div class="fld"><label for="tk-f">التكرار</label><select id="tk-f"><option value="daily"${fq==='daily'?' selected':''}>يوميًا</option><option value="week"${fq==='week'?' selected':''}>أيام محددة من الأسبوع</option><option value="once"${fq==='once'?' selected':''}>مرة واحدة</option></select></div>
+    ${fq==='once'?`<div class="fld"><label for="tk-dt">اليوم</label><input id="tk-dt" type="date" value="${esc((et&&et.date)||day)}"></div>`:''}
+    <div class="fld"><label for="tk-tm">الوقت (اختياري)</label><input id="tk-tm" type="time" value="${esc(et&&et.time)}"></div>
+    <div class="fld"><label for="tk-a">المسؤول (اختياري)</label><select id="tk-a"><option value="">كل القسم</option>${people.map(p=>`<option value="${esc(p.id)}"${et&&et.assignee===p.id?' selected':''}>${esc(personName(p.id))}</option>`).join('')}</select></div>
+    ${fq==='week'?`<div class="fld" style="grid-column:1/-1"><span class="muted" style="font-size:.85rem">الأيام</span><div class="actions" style="flex-wrap:wrap;gap:6px">${WD.map((w,i)=>`<button type="button" class="sm${days.includes(i)?' pri':''}" data-twd="${i}">${w}</button>`).join('')}</div></div>`:''}
+    <div class="fld" style="grid-column:1/-1"><label for="tk-n">ملاحظة (اختياري)</label><input id="tk-n" value="${esc(et&&et.note)}"></div>
+    <div class="actions"><button class="pri" type="submit">${et?'حفظ التعديل':'إضافة المهمة'}</button>${tpls.length?'':'<button type="button" class="sm" id="seedTasks">إضافة المهام المقترحة لكل الأقسام</button>'}</div>
+  </form></section>
+  <section class="sec"><div class="sechead"><h3>كل المهام</h3><span class="sub">${fmt(tpls.length)} مهمة</span></div>
+  ${tbl('<th>المهمة</th><th>القسم</th><th>التكرار</th><th>الأهمية</th><th>المسؤول</th><th>الحالة</th><th></th>',tpls.map(t=>`<tr><td class="wrap">${esc(t.title)}</td><td>${esc(DEPTS[t.dept]||'')}</td><td class="wrap">${esc(freqLabel(t))}${t.time?' · '+esc(t.time):''}</td><td><span class="chip ${PRI[t.pri||'n'][0]}">${PRI[t.pri||'n'][1]}</span></td><td>${t.assignee?esc(personName(t.assignee)):'<span class="muted">كل القسم</span>'}</td><td><button type="button" class="sm ghost" data-ttoggle="${esc(t.id)}">${t.inactive?'موقوفة · تفعيل':'نشطة · إيقاف'}</button></td><td><div class="actions"><button type="button" class="sm" data-tedit="${esc(t.id)}">تعديل</button><button type="button" class="sm ghost" data-tdel="${esc(t.id)}">حذف</button></div></td></tr>`),'','لا توجد مهام بعد.')}</section>`}
+async function saveTask(){
+  const title=val('tk-t');if(!title){toast('اكتب المهمة');return}
+  const et=draft.editTask?byId('tasks',draft.editTask):null,freq=val('tk-f')||'daily',days=draft.taskDays||(et&&et.days)||[];
+  if(freq==='week'&&!days.length){toast('اختر يومًا واحدًا على الأقل');return}
+  const rec={...(et||{}),kind:'tpl',title,dept:val('tk-d')||'prod',pri:val('tk-p')||'n',freq,days:freq==='week'?[...days].sort():[],date:freq==='once'?(val('tk-dt')||day):'',time:val('tk-tm'),assignee:val('tk-a'),note:val('tk-n'),since:(et&&et.since)||day};
+  draft.editTask=null;draft.taskFreq=null;draft.taskDays=null;clear(['tk-t','tk-tm','tk-n']);skipRestore=true;render();
+  if(await put('tasks',rec))toast(et?'تم حفظ التعديل':'تمت إضافة المهمة')}
+async function markTask(id,s){
+  const t=byId('tasks',id);if(!t)return;const mine=taskMarks(t,day).find(x=>x.by===ME);
+  if(mine&&mine.state===s){if(await rawDel('tasks',mine.id))toast('أُلغي التسجيل');return}
+  let note='';if(s!=='done'){note=await askReason(s==='part'?'وش اللي ما خلص؟':'ليش ما تمت؟',t.title,true);if(note==null)return}
+  if(await put('tasks',{...(mine||{}),id:mine?mine.id:'tm-'+uid(),kind:'mark',ref:id,date:day,state:s,note,by:ME,byName:personName(ME),at:Date.now()}))toast(s==='done'?'تم تسجيل الإنجاز ✓':'تم التسجيل')}
+async function seedTasks(){let n=0;for(const [k,arr] of Object.entries(TASK_SEED))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
 function handleErr(e){
   if(e&&(e.code==='42501'||/row-level security/i.test(e.message||''))){toast('صلاحيتك لا تسمح بهذا التعديل');return}
   toast('تعذر الحفظ الآن. تحقق من الاتصال وأعد المحاولة');
@@ -479,7 +564,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
@@ -1154,6 +1239,7 @@ function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||sh
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
   {const pc=pendingChanges().filter(seesChange).length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=pc}}
+  {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
   const pl=$('#permLink');if(pl)pl.hidden=myRole()!=='owner';
   if(mode!=='cloud'||!ME){$('#acct').hidden=true;return}const R=myRole();$('#acct').hidden=false;$('#acctName').textContent=personName(ME);$('#acctRole').textContent=R==='owner'?'المالك':R==='none'?'بانتظار الصلاحية':ROLES[R]}
 /* install prompt (Android / desktop Chrome) */
@@ -1260,6 +1346,7 @@ document.addEventListener('submit',async e=>{
   if(['fLogin','fSignup','fForgot','fNewPw'].includes(f)){submitAuth(f);return}
   if(f==='fInvite'){saveInvite();return}
   if(f==='fDaftraKey'){saveDaftraKey();return}
+  if(f==='fTask'){saveTask();return}
   if(f==='fOrder'){
     const p=val('o-p'),q=num(val('o-q')); if(!p||q<=0){toast('اختر الصنف وأدخل كمية أكبر من صفر');return}
     if(!val('o-c')){toast('اختر المندوب صاحب الطلب');return}
@@ -1334,6 +1421,7 @@ document.addEventListener('change',e=>{
   if(t.id==='idle'){const s=settingsDoc();put('meta',{...s,id:'settings',idle:num(t.value)}).then(ok=>{if(ok)toast('تم حفظ مهلة الخروج')});return}
   if(t.id&&t.id.startsWith('rc-'))return;
   if(t.id==='tray'){const n=Math.round(num(t.value));if(n>0&&n!==traySize()){const s=S.meta.find(x=>x.id==='settings')||{id:'settings'};put('meta',{...s,tray:n}).then(ok=>{if(ok)toast('عدد الحبات في الصينية: '+n)})}}
+  if(t.id==='tk-f'){draft.taskFreq=t.value;render();return}
   if(t.id==='rep-f'||t.id==='rep-t'){draft.repFrom=val('rep-f');draft.repTo=val('rep-t');render()}
 });
 document.addEventListener('click',async e=>{
@@ -1344,6 +1432,15 @@ document.addEventListener('click',async e=>{
     const c0=b.dataset.del,rev=REVIEW_COLS.includes(c0);if(await del(c0,b.dataset.id)&&!rev)toast('تم الحذف'); return;
   }
   if(b.dataset.reason){await addReason(b.dataset.reason);return}
+  if(b.dataset.tdept){draft.taskDept=b.dataset.tdept;render();return}
+  if(b.dataset.tstate){b.disabled=true;await markTask(b.dataset.tstate,b.dataset.s);if(b.isConnected)b.disabled=false;return}
+  if(b.dataset.twd!==undefined){const i=+b.dataset.twd,et=draft.editTask?byId('tasks',draft.editTask):null,a=[...(draft.taskDays||(et&&et.days)||[])];draft.taskDays=a.includes(i)?a.filter(x=>x!==i):[...a,i];render();return}
+  if(b.dataset.tedit){draft.editTask=b.dataset.tedit;draft.taskFreq=null;draft.taskDays=null;['tk-t','tk-d','tk-p','tk-f','tk-dt','tk-tm','tk-a','tk-n'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});render();window.scrollTo({top:document.getElementById('fTask').offsetTop-120,behavior:'smooth'});return}
+  if(b.id==='cancelTask'){draft.editTask=null;draft.taskFreq=null;draft.taskDays=null;skipRestore=true;render();return}
+  if(b.id==='seedTasks'){b.disabled=true;await seedTasks();return}
+  if(b.dataset.ttoggle){const t=byId('tasks',b.dataset.ttoggle);if(t&&await put('tasks',{...t,inactive:!t.inactive}))toast(t.inactive?'تم تفعيل المهمة':'تم إيقاف المهمة');return}
+  if(b.dataset.tdel){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد الحذف';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='حذف'}},3500);return}
+    const id=b.dataset.tdel;if(await rawDel('tasks',id)){for(const m of S.tasks.filter(x=>x.kind==='mark'&&x.ref===id))await rawDel('tasks',m.id);toast('حُذفت المهمة')}return}
   if(b.id==='syncDaftra'){await syncDaftra(b);return}
   if(b.dataset.chg){b.disabled=true;await decideChange(b.dataset.chg,b.dataset.ok==='1');b.disabled=false;return}
   if(b.dataset.setpw){const id=b.dataset.setpw,inp=document.getElementById('np-'+id),pw=inp?inp.value:'';if(pw.length<6){toast('كلمة المرور المؤقتة لازم تكون 6 خانات على الأقل');return}
