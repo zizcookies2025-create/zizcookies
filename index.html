@@ -399,7 +399,9 @@ const isReq=c=>c.kind!=='reason';
 const needsReason=c=>c.source==='daftra'&&c.status==='pending'&&c.action!=='add'&&!String(c.reason||'').trim()&&!reasonFor(c);
 const myReasonsDue=()=>myRep()?S.changes.filter(c=>isReq(c)&&needsReason(c)&&String(c.rep||'')===myRep()):[];
 const myRep=()=>String((MYPROFILE&&MYPROFILE.rep)||'');
-const seesChange=c=>myRole()==='owner'||myRole()==='admin'||c.by===ME||(c.source==='daftra'&&myRep()&&String(c.rep||'')===myRep());
+/* the owner and admins approve or reject */
+const canDecide=()=>myRole()==='owner'||myRole()==='admin';
+const seesChange=c=>canDecide()||c.by===ME||(c.source==='daftra'&&myRep()&&String(c.rep||'')===myRep());
 const pendingChanges=()=>S.changes.filter(c=>isReq(c)&&c.status==='pending');
 /* reasons for Daftra edits are separate small records, so a rep can add one without being able to change the request itself */
 function reasonFor(c){const r=S.changes.filter(x=>x.kind==='reason'&&x.ref===c.id).sort((a,b)=>(b.at||0)-(a.at||0))[0];return r||null}
@@ -410,7 +412,7 @@ async function syncDaftra(b){b.disabled=true;const t0=b.textContent;b.textConten
   try{const {data,error}=await SB.functions.invoke('daftra-sync');if(error||!data||!data.ok)throw error||new Error((data&&data.error)||'');await loadAll();render();toast(`تم التحديث من دفترة${data.changes?` · ${data.changes} تعديل جديد بانتظار الاعتماد`:''}`)}
   catch(e){toast('تعذر السحب من دفترة الآن')}finally{if(b.isConnected){b.disabled=false;b.textContent=t0}}}
 function vChanges(){
-  const owner=myRole()==='owner',mine=seesChange,all=S.changes.filter(c=>isReq(c)&&mine(c)).sort((a,b)=>(b.at||0)-(a.at||0));
+  const owner=canDecide(),mine=seesChange,all=S.changes.filter(c=>isReq(c)&&mine(c)).sort((a,b)=>(b.at||0)-(a.at||0));
   const sync=S.meta.find(x=>x.id==='daftra-sync');
   /* filters: department, person and kind of action */
   const deptOf=c=>c.dept||(c.source==='daftra'?'':'التطبيق'),whoOf=c=>c.byName||(c.source==='daftra'?userName(c.rep):personName(c.by));
@@ -537,7 +539,7 @@ async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_medi
   MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
 /* ---------- marketing hub: posts waiting for the manager, the publishing schedule and today's marketing tasks ---------- */
 function vMarketing(){
-  const owner=myRole()==='owner',can=canDo('tasks')&&day<=todayISO();
+  const owner=canDecide(),isOwner=myRole()==='owner',can=canDo('tasks')&&day<=todayISO();
   const posts=S.changes.filter(c=>c.kind==='publish').sort((a,b)=>(a.at||0)-(b.at||0));
   const f=draft.mktPost||'pending',shown=posts.filter(c=>f==='all'||c.status===f);
   const cnt=s=>posts.filter(c=>c.status===s).length;
@@ -568,7 +570,7 @@ function vMarketing(){
     <div class="kpi" style="--c:var(--good)"><span class="lb">معتمدة للنشر</span><span class="v">${fmt(cnt('approved'))}</span></div>
     <div class="kpi" style="--c:var(--bad)"><span class="lb">مرفوضة</span><span class="v">${fmt(cnt('rejected'))}</span></div>
     <div class="kpi"><span class="lb">مهام التسويق اليوم</span><span class="v">${fmt(mt.filter(t=>(st(t)||{}).state==='done').length)} / ${fmt(mt.length)}</span></div></div>
-  ${owner?`<section class="sec card" style="gap:8px;border:2px dashed var(--accent)"><div class="sechead" style="margin:0"><h3>🔗 رابط الرفع الخارجي للمصوّرين والمصممين</h3></div>
+  ${isOwner?`<section class="sec card" style="gap:8px;border:2px dashed var(--accent)"><div class="sechead" style="margin:0"><h3>🔗 رابط الرفع الخارجي للمصوّرين والمصممين</h3></div>
     <p class="muted" style="margin:0;font-size:.88rem">أرسل الرابط للمصوّر. يرفع الصور والفيديوهات، والنظام يفحص المواصفات ويقبل المطابق بس، ويسوي له تصاميم بثلاثة مقاسات (مربع، عمودي، ستوري). بعدها يوصل هنا بانتظار اعتمادك.</p>
     ${MEDIA_LINK?`<div class="actions" style="flex-wrap:wrap"><input readonly id="mediaLinkBox" value="${esc(MEDIA_LINK)}" dir="ltr" style="flex:1;min-width:220px;font-size:.82rem"><button type="button" class="sm pri" id="copyMediaLink">نسخ الرابط</button><a class="sm" href="${esc(MEDIA_LINK)}" target="_blank" rel="noopener">فتح</a><button type="button" class="sm ghost" id="rotateMediaLink">إلغاء الرابط وإنشاء جديد</button></div>`:`<div><button type="button" class="sm pri" id="showMediaLink">إظهار الرابط</button></div>`}</section>`:''}
   <section class="sec"><div class="sechead"><h3>المنشورات</h3><span class="actions" style="flex-wrap:wrap">${fb('pending','بانتظار الاعتماد',cnt('pending'))}${fb('approved','معتمدة',cnt('approved'))}${fb('rejected','مرفوضة',cnt('rejected'))}${fb('all','الكل',posts.length)}</span></div>
@@ -966,7 +968,7 @@ function vSamples(){
       <span class="muted" style="font-size:.85rem">المندوب <b>${esc(userName(x.user))}</b> · ${esc(x.date)} · سجّلها ${esc(x.byName||personName(x.createdBy))}</span>
       ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px"><b>ملاحظات المندوب:</b> ${esc(x.note)}</div>`:''}
       ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}
-      ${myRole()==='owner'&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة في هذه الفترة.</p>'}</section>
+      ${canDecide()&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة في هذه الفترة.</p>'}</section>
   <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة</h3><span class="sub">فواتير على عميل "عينات"</span></div>${tbl('<th>التاريخ</th><th>الفاتورة</th><th>المندوب</th><th>الصنف</th><th class="n">الكمية</th>',dft.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.invoice)}</td><td>${esc(userName(x.user))}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)}</td></tr>`),'','لا توجد فواتير عينات في هذه الفترة.')}</section>`}
 async function saveSample(){
   const client=val('sm-c'),user=myRole()==='rep'?myRep():val('sm-u');
@@ -1413,8 +1415,8 @@ setInterval(()=>{if(LOCKED||mode!=='cloud')return;if(Date.now()-lastAct>idleMin(
 function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||showLogin(p.email)||'مستخدم'):'مستخدم'}
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
-  {const own=myRole()==='owner',pc=own?pendingChanges().filter(seesChange).length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}}
-  {const mb=$('#mktBadge');if(mb){const n=myRole()==='owner'?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
+  {const own=canDecide(),pc=own?pendingChanges().filter(seesChange).length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}}
+  {const mb=$('#mktBadge');if(mb){const n=canDecide()?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
   {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
   const pl=$('#permLink');if(pl)pl.hidden=myRole()!=='owner';
   if(mode!=='cloud'||!ME){$('#acct').hidden=true;return}const R=myRole();$('#acct').hidden=false;$('#acctName').textContent=personName(ME);$('#acctRole').textContent=R==='owner'?'المالك':R==='none'?'بانتظار الصلاحية':ROLES[R]}
