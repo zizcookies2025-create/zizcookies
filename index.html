@@ -525,6 +525,9 @@ function vTasks(){
   ${groups||`<div class="card" style="text-align:center;padding:28px"><p class="muted" style="margin:0">لا توجد مهام لهذا اليوم${mgr?'. أضف مهام من النموذج تحت، أو اضغط "إضافة المهام المقترحة".':'.'}</p></div>`}`;
   if(mgr)h+=tasksAdmin();
   return h}
+let MEDIA_LINK='';
+async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_media_code',{rotate:!!rotate});if(error||!data){toast('تعذر جلب الرابط');return}
+  MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
 /* ---------- marketing hub: posts waiting for the manager, the publishing schedule and today's marketing tasks ---------- */
 function vMarketing(){
   const owner=myRole()==='owner',can=canDo('tasks')&&day<=todayISO();
@@ -534,8 +537,17 @@ function vMarketing(){
   const isImg=l=>/^https:\/\/[^"'<>\s]+\.(jpe?g|png|webp)$/i.test(l||'');
   const fb=(k,lb,n)=>`<button type="button" class="sm${f===k?' pri':''}" data-mktpost="${k}">${lb} <span class="muted" style="font-size:.8rem">${fmt(n)}</span></button>`;
   const ST={pending:['prog','⏳ بانتظار الاعتماد'],approved:['done','✅ معتمد للنشر'],rejected:['low','✕ مرفوض']};
+  const safe=u=>/^https:\/\/[^"'<>\s]+$/i.test(u||'');
+  const extra=c=>{let h='';
+    if(c.mediaKind==='video'&&safe(c.media))h+=`<video src="${esc(c.media)}" controls playsinline preload="metadata" style="width:100%;max-height:340px;border-radius:10px;background:#000"></video>`;
+    const L=(c.links||[]).filter(d=>safe(d.url));
+    if(L.length>1||(L.length&&c.mediaKind==='video'))h+=`<div style="display:flex;gap:6px;flex-wrap:wrap">${L.map(d=>`<a href="${esc(d.url)}" target="_blank" rel="noopener" style="text-align:center;font-size:.72rem;color:var(--muted);text-decoration:none"><img src="${esc(d.url)}" alt="" loading="lazy" style="height:84px;border-radius:6px;border:1px solid var(--line);display:block">${esc(d.f)}</a>`).join('')}</div>`;
+    if(c.mediaKind==='image'&&safe(c.media))h+=`<a href="${esc(c.media)}" target="_blank" rel="noopener" style="font-size:.8rem">الصورة الأصلية ↗</a>`;
+    if(c.specs&&c.specs.w)h+=`<span class="muted" style="font-size:.75rem">✓ مطابق للمواصفات · ${esc(c.specs.w)}×${esc(c.specs.h)}${c.specs.sec?` · ${esc(c.specs.sec)} ث`:''} · ${esc(c.specs.mb)} ميجا</span>`;
+    return h};
   const card=c=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px">
-    ${isImg(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><img src="${esc(c.link)}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>`:c.link&&/^https:\/\//i.test(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><b>فتح العمل ↗</b></a>`:''}
+    ${c.mediaKind==='video'?'':isImg(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><img src="${esc(c.link)}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>`:c.link&&/^https:\/\//i.test(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><b>فتح العمل ↗</b></a>`:''}
+    ${extra(c)}
     <div class="sechead" style="margin:0;gap:6px;flex-wrap:wrap"><b style="font-size:.92rem">${esc(String(c.label||'').replace(/^منشور: /,''))}</b><span class="chip ${ST[c.status][0]}">${ST[c.status][1]}</span></div>
     <div style="font-size:.86rem;white-space:pre-line;max-height:9em;overflow:auto;background:var(--accent-soft);border-radius:8px;padding:8px">${esc(c.reason||'')}</div>
     <span class="muted" style="font-size:.8rem">${esc(c.dept||'')} · ${esc(c.byName||personName(c.by))}</span>
@@ -549,6 +561,9 @@ function vMarketing(){
     <div class="kpi" style="--c:var(--good)"><span class="lb">معتمدة للنشر</span><span class="v">${fmt(cnt('approved'))}</span></div>
     <div class="kpi" style="--c:var(--bad)"><span class="lb">مرفوضة</span><span class="v">${fmt(cnt('rejected'))}</span></div>
     <div class="kpi"><span class="lb">مهام التسويق اليوم</span><span class="v">${fmt(mt.filter(t=>(st(t)||{}).state==='done').length)} / ${fmt(mt.length)}</span></div></div>
+  ${owner?`<section class="sec card" style="gap:8px;border:2px dashed var(--accent)"><div class="sechead" style="margin:0"><h3>🔗 رابط الرفع الخارجي للمصوّرين والمصممين</h3></div>
+    <p class="muted" style="margin:0;font-size:.88rem">أرسل الرابط للمصوّر. يرفع الصور والفيديوهات، والنظام يفحص المواصفات ويقبل المطابق بس، ويسوي له تصاميم بثلاثة مقاسات (مربع، عمودي، ستوري). بعدها يوصل هنا بانتظار اعتمادك.</p>
+    ${MEDIA_LINK?`<div class="actions" style="flex-wrap:wrap"><input readonly id="mediaLinkBox" value="${esc(MEDIA_LINK)}" dir="ltr" style="flex:1;min-width:220px;font-size:.82rem"><button type="button" class="sm pri" id="copyMediaLink">نسخ الرابط</button><a class="sm" href="${esc(MEDIA_LINK)}" target="_blank" rel="noopener">فتح</a><button type="button" class="sm ghost" id="rotateMediaLink">إلغاء الرابط وإنشاء جديد</button></div>`:`<div><button type="button" class="sm pri" id="showMediaLink">إظهار الرابط</button></div>`}</section>`:''}
   <section class="sec"><div class="sechead"><h3>المنشورات</h3><span class="actions" style="flex-wrap:wrap">${fb('pending','بانتظار الاعتماد',cnt('pending'))}${fb('approved','معتمدة',cnt('approved'))}${fb('rejected','مرفوضة',cnt('rejected'))}${fb('all','الكل',posts.length)}</span></div>
     ${owner&&f==='pending'&&cnt('pending')>1?`<div><button type="button" class="sm pri" id="approveAllPosts">✓ اعتماد كل المنشورات المعروضة (${fmt(cnt('pending'))})</button></div>`:''}
     ${shown.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${shown.map(card).join('')}</div>`:'<p class="muted">لا توجد منشورات هنا.</p>'}</section>
@@ -1593,6 +1608,9 @@ document.addEventListener('click',async e=>{
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>(byId('changes',id)||{}).source==='daftra');let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
     await loadAll();render();toast(`تم اعتماد ${n} عملية`);return}
+  if(b.id==='showMediaLink'){b.disabled=true;await loadMediaLink(false);return}
+  if(b.id==='copyMediaLink'){try{await navigator.clipboard.writeText(MEDIA_LINK);b.textContent='تم النسخ ✓'}catch(e){const i=document.getElementById('mediaLinkBox');if(i){i.select();toast('انسخ الرابط من الخانة')}}return}
+  if(b.id==='rotateMediaLink'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد: الرابط القديم يتوقف';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='إلغاء الرابط وإنشاء جديد'}},4000);return}await loadMediaLink(true);return}
   if(b.dataset.mktpost){draft.mktPost=b.dataset.mktpost;render();return}
   if(b.dataset.copytxt){const c=byId('changes',b.dataset.copytxt);try{await navigator.clipboard.writeText(c.reason||'');b.textContent='تم النسخ ✓'}catch(e){toast('تعذر النسخ')}return}
   if(b.id==='approveAllPosts'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}

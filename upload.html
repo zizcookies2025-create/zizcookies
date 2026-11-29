@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>زيز كوكيز · رفع الصور والفيديوهات</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--brand:#8c1d40;--brand-d:#6e0e28;--gold:#c9a13b;--ink:#2a1a1f;--muted:#7a6a70;--line:#eadfe2;--bg:#faf6f4;--card:#fff;--good:#1f8a4c;--bad:#c0392b;--warn:#b7791f}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:linear-gradient(135deg,var(--brand),var(--brand-d));color:#fff;padding:18px 16px 22px;text-align:center}
+header img{width:64px;height:64px;border-radius:50%;background:#fff;padding:4px}
+header h1{margin:6px 0 2px;font-size:1.3rem}
+header p{margin:0;opacity:.85;font-size:.92rem}
+main{max-width:760px;margin:-12px auto 40px;padding:0 12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+h2{font-size:1.05rem;margin:0 0 8px}
+.specs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.specs ul{margin:0;padding-inline-start:18px;font-size:.88rem}
+@media(max-width:560px){.specs{grid-template-columns:1fr}}
+label{display:block;font-size:.85rem;color:var(--muted);margin:8px 0 4px}
+input[type=text],textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;background:#f1e7ea;color:var(--brand)}
+.btn.pri{background:var(--brand);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.items{display:flex;flex-direction:column;gap:10px}
+.item{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:start}
+.item .pv{width:120px;height:120px;object-fit:cover;border-radius:10px;background:#eee}
+@media(max-width:460px){.item{grid-template-columns:90px 1fr}.item .pv{width:90px;height:90px}}
+.chk{list-style:none;margin:6px 0;padding:0;font-size:.86rem}
+.chk li.ok::before{content:"✓ ";color:var(--good);font-weight:700}
+.chk li.no{color:var(--bad)}
+.chk li.no::before{content:"✕ ";font-weight:700}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;border-radius:999px;padding:2px 10px}
+.tag.ok{background:#e3f4ea;color:var(--good)}.tag.no{background:#fbe6e3;color:var(--bad)}.tag.wait{background:#fdf2dc;color:var(--warn)}
+.designs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.designs figure{margin:0;text-align:center;font-size:.72rem;color:var(--muted)}
+.designs img{height:110px;border-radius:6px;border:1px solid var(--line);display:block}
+.bar{height:8px;background:#f1e7ea;border-radius:4px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.msg{padding:12px;border-radius:10px;font-weight:600}
+.msg.ok{background:#e3f4ea;color:var(--good)}.msg.no{background:#fbe6e3;color:var(--bad)}
+.muted{color:var(--muted);font-size:.85rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="">
+  <h1>رفع الصور والفيديوهات · زيز كوكيز</h1>
+  <p>صوّر أو اختر الملفات. النظام يفحصها، والمطابق يتصمّم تلقائيًا ويروح لقسم التسويق لاعتماد الإدارة</p>
+</header>
+<main>
+  <div id="gate" class="card"><span class="muted">جارٍ التحقق من الرابط…</span></div>
+
+  <div id="app" hidden>
+    <section class="card">
+      <h2>المواصفات المطلوبة</h2>
+      <div class="specs">
+        <div><b>📷 الصور</b><ul>
+          <li>الصيغة JPG أو PNG أو WEBP</li>
+          <li>الدقة 1080 بكسل على الأقل في أصغر ضلع</li>
+          <li>إضاءة واضحة، مو مظلمة ولا محروقة</li>
+          <li>الصورة حادة ومو مهزوزة</li>
+          <li>الحجم أقل من 20 ميجا</li></ul></div>
+        <div><b>🎬 الفيديو</b><ul>
+          <li>الصيغة MP4 أو MOV</li>
+          <li>الدقة 1080p على الأقل</li>
+          <li>عمودي أو مربع (للريلز والستوري)</li>
+          <li>المدة من 5 إلى 90 ثانية</li>
+          <li>الحجم أقل من 50 ميجا</li></ul></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>بياناتك</h2>
+      <label for="by">اسمك</label><input id="by" type="text" maxlength="60" placeholder="اسم المصوّر أو المصمم" autocomplete="name">
+      <label for="title">اسم المنتج أو عنوان المنشور (يُكتب على التصميم)</label><input id="title" type="text" maxlength="60" placeholder="مثال: بوكس ميكس 7 حبات">
+      <label for="note">ملاحظة أو نص مقترح للنشر (اختياري)</label><textarea id="note" rows="3" maxlength="600"></textarea>
+      <div class="btns">
+        <label class="btn pri" style="margin:0">📷 صوّر الحين<input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden></label>
+        <label class="btn" style="margin:0">🖼️ اختر من الجهاز<input id="pick" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple hidden></label>
+      </div>
+    </section>
+
+    <section class="card" id="listCard" hidden>
+      <h2>الملفات <span class="muted" id="sum"></span></h2>
+      <div class="items" id="items"></div>
+      <div class="btns"><button class="btn pri" id="send" type="button" disabled>رفع المطابق للتسويق</button><button class="btn" id="clear" type="button">مسح القائمة</button></div>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <div id="out"></div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const CFG=window.ZIZ_CONFIG||{};
+const FN=CFG.url+'/functions/v1/media-intake';
+const CODE=(new URLSearchParams(location.hash.slice(1))).get('k')||'';
+const SB=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}});
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MB=1024*1024;
+const IMG_T=['image/jpeg','image/png','image/webp'],VID_T=['video/mp4','video/quicktime'];
+const FORMATS=[{f:'منشور مربع 1:1',w:1080,h:1080},{f:'منشور عمودي 4:5',w:1080,h:1350},{f:'ستوري وريلز 9:16',w:1080,h:1920}];
+let ITEMS=[],LOGO=null;
+
+async function call(body){const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.key},body:JSON.stringify({code:CODE,...body})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||('http '+r.status));return j}
+
+(async function gate(){
+  if(!CODE){$('#gate').innerHTML='<div class="msg no">الرابط ناقص. اطلب الرابط الصحيح من إدارة زيز كوكيز.</div>';return}
+  try{await call({action:'check'});$('#gate').hidden=true;$('#app').hidden=false;
+    const n=localStorage.getItem('ziz-up-by');if(n)$('#by').value=n;
+    LOGO=await loadImg('logo.png').catch(()=>null)}
+  catch(e){$('#gate').innerHTML='<div class="msg no">الرابط غير صالح أو انتهى. اطلب رابط جديد من إدارة زيز كوكيز.</div>'}
+})();
+
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+function loadVideo(url){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>res(v);v.onerror=()=>rej(new Error('video'));v.src=url})}
+function seek(v,t){return new Promise(res=>{v.onseeked=()=>res();v.currentTime=t})}
+
+/* image quality: mean brightness and sharpness (variance of the Laplacian on the sharpest tiles) */
+function quality(src,sw,sh){
+  const W=512,H=Math.max(1,Math.round(512*sh/sw)),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+  const g=new Float32Array(W*H);let sum=0;for(let i=0;i<W*H;i++){const v=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];g[i]=v;sum+=v}
+  const T=4,tw=Math.floor(W/T),th=Math.floor(H/T),vars=[];
+  for(let ty=0;ty<T;ty++)for(let tx=0;tx<T;tx++){let s=0,s2=0,n=0;
+    for(let y=Math.max(1,ty*th);y<Math.min(H-1,(ty+1)*th);y++)for(let xx=Math.max(1,tx*tw);xx<Math.min(W-1,(tx+1)*tw);xx++){const i=y*W+xx,l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];s+=l;s2+=l*l;n++}
+    if(n)vars.push(s2/n-(s/n)**2)}
+  vars.sort((a,b)=>b-a);
+  return {bright:Math.round(sum/(W*H)),sharp:Math.round(vars[Math.min(2,vars.length-1)]||0)}}
+
+/* branded design: photo fills the frame, crimson band at the bottom with the gold seal and the title */
+function design(src,sw,sh,W,H,title,isVideo){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const s=Math.max(W/sw,H/sh),dw=sw*s,dh=sh*s;x.drawImage(src,(W-dw)/2,(H-dh)/2,dw,dh);
+  const story=H/W>1.6,bottom=story?H*.11:0,band=H*(story?.30:.34);
+  const gr=x.createLinearGradient(0,H-band-bottom,0,H);gr.addColorStop(0,'rgba(110,14,40,0)');gr.addColorStop(.45,'rgba(110,14,40,.78)');gr.addColorStop(1,'rgba(110,14,40,.96)');
+  x.fillStyle=gr;x.fillRect(0,H-band-bottom,W,band+bottom);
+  const pad=W*.055,ls=W*.19,ly=H-bottom-pad-ls,lx=W-pad-ls;
+  if(LOGO){x.save();x.beginPath();x.arc(lx+ls/2,ly+ls/2,ls/2,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.96)';x.fill();x.restore();x.drawImage(LOGO,lx+ls*.06,ly+ls*.06,ls*.88,ls*.88)}
+  x.direction='rtl';x.textAlign='right';x.fillStyle='#fff';
+  let fs=W*.066;x.font=`800 ${fs}px Tajawal,"Segoe UI",Tahoma,sans-serif`;
+  const tx=lx-W*.035,maxW=tx-pad;const t=title||'زيز كوكيز';while(x.measureText(t).width>maxW&&fs>W*.035){fs-=2;x.font=`800 ${fs}px Tajawal,"Segoe UI",Tahoma,sans-serif`}
+  x.fillText(t,tx,ly+ls*.5);
+  x.font=`600 ${W*.034}px Tajawal,"Segoe UI",Tahoma,sans-serif`;x.fillStyle='#e6c46a';x.fillText('زيز كوكيز · ZIZCOOKIES',tx,ly+ls*.5+W*.06);
+  x.strokeStyle='rgba(201,161,59,.75)';x.lineWidth=W*.005;const ins=W*.025;x.strokeRect(ins,ins,W-2*ins,H-2*ins);
+  if(isVideo){const r=W*.11,cx=W/2,cy=(H-bottom-band)/2+H*.05;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle='rgba(0,0,0,.45)';x.fill();
+    x.beginPath();x.moveTo(cx-r*.32,cy-r*.45);x.lineTo(cx+r*.5,cy);x.lineTo(cx-r*.32,cy+r*.45);x.closePath();x.fillStyle='#fff';x.fill()}
+  return c}
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+
+async function analyze(file){
+  const it={file,name:file.name,type:file.type,size:file.size,checks:[],ok:false,designs:[],url:URL.createObjectURL(file)};
+  const add=(ok,txt)=>it.checks.push({ok,txt});
+  const isImg=IMG_T.includes(file.type),isVid=VID_T.includes(file.type);
+  if(!isImg&&!isVid){add(false,'الصيغة غير مقبولة ('+(file.type||'غير معروفة')+'). المقبول: JPG/PNG/WEBP أو MP4/MOV');return it}
+  it.kind=isImg?'image':'video';
+  try{
+    if(isImg){
+      const img=await loadImg(it.url),w=img.naturalWidth,h=img.naturalHeight,q=quality(img,w,h);
+      it.specs={w,h,mb:+(file.size/MB).toFixed(1),bright:q.bright,sharp:q.sharp};
+      add(file.size<=20*MB,`الحجم ${it.specs.mb} ميجا ${file.size<=20*MB?'':'(الحد 20)'}`);
+      add(Math.min(w,h)>=1080,`الدقة ${w}×${h}${Math.min(w,h)>=1080?'':' (أقل من 1080)'}`);
+      add(q.bright>=45&&q.bright<=247,q.bright<45?'الصورة مظلمة، صوّر بإضاءة أكثر':q.bright>247?'الصورة محروقة من الإضاءة':'الإضاءة مناسبة');
+      add(q.sharp>=60,q.sharp>=60?'الصورة حادة وواضحة':'الصورة مهزوزة أو غير واضحة، ثبّت الجوال وصوّر مرة ثانية');
+      it.src=img;it.sw=w;it.sh=h;
+    }else{
+      const v=await loadVideo(it.url),w=v.videoWidth,h=v.videoHeight,d=v.duration;
+      it.specs={w,h,sec:Math.round(d),mb:+(file.size/MB).toFixed(1)};
+      add(file.size<=50*MB,`الحجم ${it.specs.mb} ميجا ${file.size<=50*MB?'':'(الحد 50)'}`);
+      add(Math.min(w,h)>=1080,`الدقة ${w}×${h}${Math.min(w,h)>=1080?'':' (أقل من 1080p)'}`);
+      add(h>=w,h>=w?'عمودي أو مربع':'الفيديو عرضي، صوّره عمودي للريلز');
+      add(d>=5&&d<=90,`المدة ${Math.round(d)} ثانية${d<5?' (أقل من 5)':d>90?' (أكثر من 90)':''}`);
+      if(w&&h){await seek(v,Math.min(1,d/3));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);it.src=c;it.sw=w;it.sh=h}
+    }
+  }catch(e){add(false,it.kind==='video'?'ما قدرنا نقرأ الفيديو. صوّره بصيغة MP4 أو من كاميرا الجوال مباشرة':'ما قدرنا نقرأ الصورة')}
+  it.ok=it.checks.length>0&&it.checks.every(c=>c.ok);
+  if(it.ok)await makeDesigns(it);
+  return it}
+async function makeDesigns(it){const title=$('#title').value.trim();
+  it.designs=it.kind==='image'?FORMATS.map(F=>({f:F.f,canvas:design(it.src,it.sw,it.sh,F.w,F.h,title,false)})):[{f:'غلاف الريلز 9:16',canvas:design(it.src,it.sw,it.sh,1080,1920,title,true)}];
+  for(const d of it.designs)d.preview=d.canvas.toDataURL('image/jpeg',.6)}
+
+function render(){
+  $('#listCard').hidden=!ITEMS.length;
+  const ok=ITEMS.filter(i=>i.ok&&!i.sent).length;$('#sum').textContent=`· ${ITEMS.length} ملف · ${ok} مطابق`;
+  $('#send').disabled=!ok;
+  $('#items').innerHTML=ITEMS.map((it,i)=>`<div class="item card" style="padding:10px">
+    ${it.kind==='video'?`<video class="pv" src="${it.url}" muted playsinline></video>`:`<img class="pv" src="${it.url}" alt="">`}
+    <div><b style="word-break:break-all">${esc(it.name)}</b> ${it.sent?'<span class="tag ok">تم الرفع ✓</span>':it.ok?'<span class="tag ok">مطابق للمواصفات</span>':it.checks.length?'<span class="tag no">غير مطابق، ما راح يُرفع</span>':'<span class="tag wait">جارٍ الفحص…</span>'}
+      <ul class="chk">${it.checks.map(c=>`<li class="${c.ok?'ok':'no'}">${esc(c.txt)}</li>`).join('')}</ul>
+      ${it.designs.length?`<div class="muted">التصاميم الجاهزة:</div><div class="designs">${it.designs.map(d=>`<figure><img src="${d.preview}" alt=""><figcaption>${esc(d.f)}</figcaption></figure>`).join('')}</div>`:''}
+    </div></div>`).join('')}
+
+async function addFiles(list){
+  for(const f of list){const it={name:f.name,checks:[],designs:[]};ITEMS.push(it);render();
+    Object.assign(it,await analyze(f));render()}}
+$('#cam').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+$('#pick').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+$('#clear').onclick=()=>{ITEMS=[];$('#out').innerHTML='';render()};
+$('#title').onchange=async()=>{for(const it of ITEMS)if(it.ok&&!it.sent)await makeDesigns(it);render()};
+
+$('#send').onclick=async()=>{
+  const by=$('#by').value.trim();if(!by){$('#by').focus();$('#out').innerHTML='<div class="msg no">اكتب اسمك أول</div>';return}
+  localStorage.setItem('ziz-up-by',by);
+  const todo=ITEMS.filter(i=>i.ok&&!i.sent);if(!todo.length)return;
+  const btn=$('#send');btn.disabled=true;$('#bar').hidden=false;const bar=$('#bar i');$('#out').innerHTML='';
+  try{
+    for(const it of todo)for(const d of it.designs)d.blob=await toBlob(d.canvas);
+    const req=[];todo.forEach(it=>{req.push({type:it.type,size:it.size,kind:'orig'});it.designs.forEach(d=>req.push({type:'image/jpeg',size:d.blob.size,kind:'design'}))});
+    const {files}=await call({action:'sign',files:req});
+    let k=0;const total=req.length,step=()=>{bar.style.width=Math.round(++k*100/total)+'%'};
+    const items=[];
+    for(const it of todo){
+      const o=files.shift();const up=await SB.storage.from('marketing').uploadToSignedUrl(o.path,o.token,it.file,{contentType:it.type});if(up.error)throw up.error;step();
+      const ds=[];for(const d of it.designs){const p=files.shift();const u=await SB.storage.from('marketing').uploadToSignedUrl(p.path,p.token,d.blob,{contentType:'image/jpeg'});if(u.error)throw u.error;ds.push({f:d.f,path:p.path});step()}
+      items.push({path:o.path,type:it.type,specs:it.specs,designs:ds})}
+    const r=await call({action:'done',by,title:$('#title').value.trim(),note:$('#note').value.trim(),items});
+    todo.forEach(it=>it.sent=true);render();
+    $('#out').innerHTML=`<div class="msg ok">تم رفع ${r.n} مادة مع تصاميمها ✓ وصلت لقسم التسويق، ولا تُنشر إلا بعد اعتماد الإدارة.</div>`;
+  }catch(e){$('#out').innerHTML='<div class="msg no">تعذّر الرفع. تأكد من الإنترنت وحاول مرة ثانية.</div>';btn.disabled=false}
+};
+</script>
+</body>
+</html>
