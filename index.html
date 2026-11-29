@@ -182,6 +182,7 @@ body{margin:0;font-size:14px}
   <div class="wrap"><nav id="tabs">
     <a href="#today">ملخص اليوم</a>
     <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
+    <a href="#marketing" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>التسويق<span class="chip prog" id="mktBadge" hidden></span></a>
     <a href="#orders">الطلبات اليومية</a>
     <a href="#issues">صرف المواد الأولية</a>
     <a href="#sales">المبيعات</a>
@@ -212,7 +213,7 @@ let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['tasks','items','changes'],viewer:['today','tasks','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','orders','issues','calc','items','charts','changes'],rep:['today','tasks','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','tasks','items','changes'],viewer:['today','tasks','marketing','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples'],production:['orders','approve','issues','calc','changes','tasks'],rep:['orders','changes','tasks','samples'],accounting:['returns','collections','changes','tasks'],marketing:['tasks','changes'],viewer:[],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples'};
 let IS_OWNER=false,MYEMAIL='';
@@ -524,6 +525,38 @@ function vTasks(){
   ${groups||`<div class="card" style="text-align:center;padding:28px"><p class="muted" style="margin:0">لا توجد مهام لهذا اليوم${mgr?'. أضف مهام من النموذج تحت، أو اضغط "إضافة المهام المقترحة".':'.'}</p></div>`}`;
   if(mgr)h+=tasksAdmin();
   return h}
+/* ---------- marketing hub: posts waiting for the manager, the publishing schedule and today's marketing tasks ---------- */
+function vMarketing(){
+  const owner=myRole()==='owner',can=canDo('tasks')&&day<=todayISO();
+  const posts=S.changes.filter(c=>c.kind==='publish').sort((a,b)=>(a.at||0)-(b.at||0));
+  const f=draft.mktPost||'pending',shown=posts.filter(c=>f==='all'||c.status===f);
+  const cnt=s=>posts.filter(c=>c.status===s).length;
+  const isImg=l=>/^https:\/\/[^"'<>\s]+\.(jpe?g|png|webp)$/i.test(l||'');
+  const fb=(k,lb,n)=>`<button type="button" class="sm${f===k?' pri':''}" data-mktpost="${k}">${lb} <span class="muted" style="font-size:.8rem">${fmt(n)}</span></button>`;
+  const ST={pending:['prog','⏳ بانتظار الاعتماد'],approved:['done','✅ معتمد للنشر'],rejected:['low','✕ مرفوض']};
+  const card=c=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px">
+    ${isImg(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><img src="${esc(c.link)}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>`:c.link&&/^https:\/\//i.test(c.link)?`<a href="${esc(c.link)}" target="_blank" rel="noopener"><b>فتح العمل ↗</b></a>`:''}
+    <div class="sechead" style="margin:0;gap:6px;flex-wrap:wrap"><b style="font-size:.92rem">${esc(String(c.label||'').replace(/^منشور: /,''))}</b><span class="chip ${ST[c.status][0]}">${ST[c.status][1]}</span></div>
+    <div style="font-size:.86rem;white-space:pre-line;max-height:9em;overflow:auto;background:var(--accent-soft);border-radius:8px;padding:8px">${esc(c.reason||'')}</div>
+    <span class="muted" style="font-size:.8rem">${esc(c.dept||'')} · ${esc(c.byName||personName(c.by))}</span>
+    ${c.rejectNote?`<div class="note">سبب الرفض: ${esc(c.rejectNote)}</div>`:''}
+    <div class="actions" style="gap:6px">${owner&&c.status==='pending'?`<button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button>`:''}${c.reason?`<button type="button" class="sm ghost" data-copytxt="${esc(c.id)}">نسخ النص</button>`:''}</div></div>`;
+  const mt=tasksOn(day).filter(t=>PUB_DEPTS.includes(t.dept)&&seesTask(t));
+  const st=t=>taskState(t,day);
+  const sched=taskTpls().filter(t=>PUB_DEPTS.includes(t.dept)&&t.freq==='once'&&t.date>=todayISO()&&!t.inactive).sort((a,b)=>a.date<b.date?-1:1).slice(0,14);
+  return `<div class="sechead"><h2>📣 التسويق</h2><span class="sub">التصوير والتصميم · المحتوى · الفيديوهات والصور. ما يُنشر شي إلا بعد اعتماد الإدارة</span></div>
+  <div class="kpis"><div class="kpi" style="--c:var(--warn)"><span class="lb">منشورات بانتظار الاعتماد</span><span class="v">${fmt(cnt('pending'))}</span></div>
+    <div class="kpi" style="--c:var(--good)"><span class="lb">معتمدة للنشر</span><span class="v">${fmt(cnt('approved'))}</span></div>
+    <div class="kpi" style="--c:var(--bad)"><span class="lb">مرفوضة</span><span class="v">${fmt(cnt('rejected'))}</span></div>
+    <div class="kpi"><span class="lb">مهام التسويق اليوم</span><span class="v">${fmt(mt.filter(t=>(st(t)||{}).state==='done').length)} / ${fmt(mt.length)}</span></div></div>
+  <section class="sec"><div class="sechead"><h3>المنشورات</h3><span class="actions" style="flex-wrap:wrap">${fb('pending','بانتظار الاعتماد',cnt('pending'))}${fb('approved','معتمدة',cnt('approved'))}${fb('rejected','مرفوضة',cnt('rejected'))}${fb('all','الكل',posts.length)}</span></div>
+    ${owner&&f==='pending'&&cnt('pending')>1?`<div><button type="button" class="sm pri" id="approveAllPosts">✓ اعتماد كل المنشورات المعروضة (${fmt(cnt('pending'))})</button></div>`:''}
+    ${shown.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${shown.map(card).join('')}</div>`:'<p class="muted">لا توجد منشورات هنا.</p>'}</section>
+  <div class="grid2"><section class="sec"><div class="sechead"><h3>جدول النشر القادم</h3><a class="sm" href="#tasks" data-gotasks="content">إدارة المهام</a></div>${tbl('<th>اليوم</th><th>المنشور</th><th>الوقت</th>',sched.map(t=>`<tr><td>${esc(dayLabel(t.date))}</td><td class="wrap">${esc(String(t.title).replace(/^نشر منشور: /,''))}</td><td>${esc(t.time||'—')}</td></tr>`),'','لا يوجد نشر مجدول.')}</section>
+  <section class="sec"><div class="sechead"><h3>مهام التسويق · ${esc(dayLabel(day))}</h3></div>${mt.length?mt.map(t=>{const s=st(t),pr=pubReq(s);return `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:10px">
+    <div class="sechead" style="margin:0"><b style="${s&&s.state==='done'?'text-decoration:line-through;opacity:.7':''}">${esc(t.title)}</b><span class="chip">${esc(DEPTS[t.dept].split(' · ')[0])}</span></div>
+    ${s?`<span style="font-size:.84rem"><span class="chip ${TSTATE[s.state][0]}">${TSTATE[s.state][2]} ${TSTATE[s.state][1]}</span> ${esc(s.byName||'')}${pr?` · <span class="chip ${PUBST[pr.status][0]}">${PUBST[pr.status][1]}</span>`:''}</span>`:''}
+    ${can?`<div class="actions" style="gap:6px">${Object.entries(TSTATE).map(([k,v])=>`<button type="button" class="sm${s&&s.state===k&&s.by===ME?' pri':''}" data-tstate="${esc(t.id)}" data-s="${k}">${v[2]} ${v[1]}</button>`).join('')}</div>`:''}</div>`}).join(''):'<p class="muted">لا توجد مهام تسويق لهذا اليوم.</p>'}</section></div>`}
 function tasksAdmin(){
   const et=draft.editTask?byId('tasks',draft.editTask):null,fq=draft.taskFreq||(et&&et.freq)||'daily';
   const days=draft.taskDays||(et&&et.days)||[];
@@ -615,7 +648,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,marketing:vMarketing}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
@@ -1358,6 +1391,7 @@ function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||sh
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
   {const pc=pendingChanges().filter(seesChange).length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=pc}}
+  {const mb=$('#mktBadge');if(mb){const n=myRole()==='owner'?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
   {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
   const pl=$('#permLink');if(pl)pl.hidden=myRole()!=='owner';
   if(mode!=='cloud'||!ME){$('#acct').hidden=true;return}const R=myRole();$('#acct').hidden=false;$('#acctName').textContent=personName(ME);$('#acctRole').textContent=R==='owner'?'المالك':R==='none'?'بانتظار الصلاحية':ROLES[R]}
@@ -1559,6 +1593,10 @@ document.addEventListener('click',async e=>{
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>(byId('changes',id)||{}).source==='daftra');let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
     await loadAll();render();toast(`تم اعتماد ${n} عملية`);return}
+  if(b.dataset.mktpost){draft.mktPost=b.dataset.mktpost;render();return}
+  if(b.dataset.copytxt){const c=byId('changes',b.dataset.copytxt);try{await navigator.clipboard.writeText(c.reason||'');b.textContent='تم النسخ ✓'}catch(e){toast('تعذر النسخ')}return}
+  if(b.id==='approveAllPosts'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
+    b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
   if(b.id==='addSLine'){draft.sampLines=[...(draft.sampLines||[{p:'',q:''}]),{p:'',q:''}];render();return}
   if(b.dataset.rmsline!==undefined){const a=[...(draft.sampLines||[{p:'',q:''}])];a.splice(+b.dataset.rmsline,1);draft.sampLines=a.length?a:[{p:'',q:''}];document.querySelectorAll('[data-sline]').forEach(el=>el.remove());render();return}
