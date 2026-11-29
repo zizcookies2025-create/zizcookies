@@ -444,7 +444,7 @@ function vChanges(){
     ${stale?'<div class="note">تنبيه: هذا السجل تغيّر بعد إرسال الطلب. الاعتماد يكتب فوقه بالقيم الجديدة في الطلب.</div>':''}
     ${owner&&c.status==='pending'?`<div class="actions">${needsReason(c)?`<button type="button" class="sm" disabled title="الموظف لازم يكتب السبب أول">⏳ بانتظار سبب من الموظف</button>`:`<button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button>`}<button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`};
   if(!owner)pend.sort((a,b)=>(needsReason(b)&&String(b.rep||'')===myRep()?1:0)-(needsReason(a)&&String(a.rep||'')===myRep()?1:0));
-  return `${due.length?`<div class="note" style="font-weight:700;font-size:1rem">✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج تكتب سببه. ما يعتمده المدير العام إلا بعد السبب. اضغط "اكتب السبب" تحت كل واحد.</div>`:''}
+  return `${due.length?`<div class="note" style="font-weight:700;font-size:1rem;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج سببه${owner?'':'. ما يعتمده المدير العام إلا بعد السبب'}. اكتبه تحت كل واحد، أو سبب واحد للكل.</span>${due.length>1?`<button type="button" class="sm pri" id="bulkReason">سبب واحد لكل الـ ${fmt(due.length)}</button>`:''}</div>`:''}
   <div class="sechead"><h2>اعتماد التعديلات</h2><span class="sub">${owner?'أي تعديل أو حذف، في التطبيق أو في دفترة، يحتاج سبب واعتمادك':'تعديلاتك وحذفك، في التطبيق أو في دفترة، يحتاج سبب واعتماد المدير العام'}</span></div>
   <div class="card actions" style="justify-content:space-between"><span class="muted" style="font-size:.88rem">🔄 بيانات دفترة تتحدّث تلقائيًا كل 10 دقائق${sync&&sync.lastRun?` · آخر تحديث ${when(sync.lastRun)}`:' · لم يتم أول تحديث بعد'}</span>${owner?`<button type="button" class="sm pri" id="syncDaftra">تحديث من دفترة الآن</button>`:''}</div>
   <div class="kpis"><div class="kpi" style="--c:var(--warn)"><span class="lb">بانتظار الاعتماد</span><span class="v">${fmt(pend.length)}</span></div>
@@ -1611,6 +1611,10 @@ document.addEventListener('click',async e=>{
     const c0=b.dataset.del,rev=REVIEW_COLS.includes(c0);if(await del(c0,b.dataset.id)&&!rev)toast('تم الحذف'); return;
   }
   if(b.dataset.reason){await addReason(b.dataset.reason);return}
+  if(b.id==='bulkReason'){const due=myReasonsDue();if(!due.length)return;
+    const why=await askReason(`سبب واحد لـ ${due.length} تعديل وحذف`,'يُكتب نفس السبب لكل تعديلاتك وحذفك في دفترة اللي بدون سبب. لو لكل واحد سبب مختلف، اكتبه تحت كل واحد بدل هذا.');if(why==null)return;
+    b.disabled=true;let n=0;for(const c of due){if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))n++}
+    toast(`تم كتابة السبب لـ ${n} تعديل`);return}
   if(b.dataset.cf){draft[b.dataset.cf]=b.dataset.v;if(b.dataset.cf==='chgDept')draft.chgUser='';const u=document.getElementById('chgUser');if(u)u.remove();render();return}
   if(b.id==='approveAll'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>{const c=byId('changes',id)||{};return c.source==='daftra'&&!needsReason(c)});let n=0;
