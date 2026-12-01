@@ -687,7 +687,7 @@ downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=doc
 let toastT;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,3200)}
 
 /* ---------- boot: sign-in first, then load data and listen for live changes ---------- */
-let RT=null;
+let RT=null,rtTimer=0;
 async function boot(){
   $('#day').value=day; view=(location.hash.slice(1)||'today');
   const cfg=window.ZIZ_CONFIG||{};
@@ -711,12 +711,12 @@ async function startData(session){
   RT=SB.channel('ziz-live')
     .on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE')applyRow(p.old,true);else applyRow(p.new);
       if(p.eventType==='INSERT'&&p.new&&p.new.col==='changes'&&p.new.data&&p.new.data.kind==='sample')notifySample(p.new.data);
-      if(p.eventType!=='DELETE'&&p.new&&p.new.col==='sales')syncDaftraSamples();
-      render()})
+      if(p.eventType!=='DELETE'&&p.new&&p.new.col==='samples'&&p.new.data&&p.new.data.source==='daftra')setTimeout(syncDaftraSamples,1500);
+      clearTimeout(rtTimer);rtTimer=setTimeout(render,200)})
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},async()=>{await loadProfiles();render()})
     .subscribe();
   unlock();
-  syncDaftraSamples();
+  syncDaftraSamples();pullDaftraSamples(false);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -732,12 +732,21 @@ function notifySample(c){
 const SMP_FROM='2026-12-01';let smpSyncing=false;
 async function syncDaftraSamples(){
   if(smpSyncing||!canDecide()||!SB)return;smpSyncing=true;
-  try{const inv={};S.sales.filter(x=>isDaftraSample(x)&&x.date>=SMP_FROM).forEach(x=>{const k=String(x.invoice);(inv[k]=inv[k]||[]).push(x)});
-    const rows=Object.entries(inv).filter(([k])=>!RAW.changes.has('chg-smpd-'+k)).map(([k,ls])=>{const f=ls[0],id='chg-smpd-'+k;
-      return {col:'changes',id,data:{id,kind:'sample',source:'daftra',col:'sales',docId:'',invoice:k,action:'sample',dept:'المبيعات',
-        label:`فاتورة عينات ${k} · ${ls.map(l=>pName(l.productId)+' × '+fmt(l.qty)).join('، ')} · ${f.date}`,reason:'',rep:String(f.user||''),by:'daftra',byName:userName(f.user)+' · دفترة',at:Date.now(),createdAt:Date.now(),status:'pending'}}});
+  try{const rows=S.samples.filter(x=>x.source==='daftra'&&x.date>=SMP_FROM&&!RAW.changes.has('chg-smpd-'+x.invoice)).map(x=>{const id='chg-smpd-'+x.invoice;
+      return {col:'changes',id,data:{id,kind:'sample',source:'daftra',col:'samples',docId:x.id,invoice:x.invoice,action:'sample',dept:'المبيعات',
+        label:`فاتورة عينات ${x.invoice} · ${smpLines(x)} · ${x.date}`,reason:x.note||'',rep:String(x.user||''),by:'daftra',byName:userName(x.user)+' · دفترة',at:Date.now(),createdAt:Date.now(),status:'pending'}}});
     if(rows.length)await SB.from('docs').upsert(rows,{onConflict:'col,id',ignoreDuplicates:true});
   }catch(e){}finally{smpSyncing=false}}
+const smpLines=x=>(x.lines||[]).map(l=>`${l.name||pName(l.p)} × ${fmt(l.q)}${l.unit?' '+l.unit:''}`).join('، ');
+/* pull the sample invoices (rep, items, quantity, the note on the invoice) from Daftra through the daftra-samples function */
+let dsmpBusy=false;
+async function pullDaftraSamples(force){
+  if(dsmpBusy||!SB||!SB.functions)return;dsmpBusy=true;
+  try{for(let i=0;i<8;i++){const {data,error}=await SB.functions.invoke('daftra-samples',{body:{force:!!force}});
+      if(error||!data||!data.ok){if(force)toast('تعذّر التحديث من دفترة');break}
+      if(force&&!data.pending)toast(`تم التحديث من دفترة · ${fmt(data.total)} فاتورة عينات`);
+      if(!data.pending)break;force=false}
+  }catch(e){}finally{dsmpBusy=false}}
 function stopData(){if(RT&&SB){SB.removeChannel(RT);RT=null}COLS.forEach(c=>{RAW[c].clear();S[c]=[]});PROFILES=[];MYPROFILE=null;ME=null}
 
 /* ---------- form state keeping across live re-renders ---------- */
@@ -1024,16 +1033,20 @@ const sampReq=x=>S.changes.filter(c=>c.kind==='sample'&&c.docId===x.id).sort((a,
 const SAMPST={pending:['prog','⏳ بانتظار اعتماد الإدارة'],approved:['done','✅ معتمدة'],rejected:['low','✕ مرفوضة']};
 const isDaftraSample=x=>/عين(ات|ة|ه)/.test(String(x.client||''));
 function vSamples(){
-  const per=draft.sampPeriod||'day',mon=day.slice(0,7),inP=x=>per==='day'?x.date===day:String(x.date||'').startsWith(mon);
-  const mine=S.samples.filter(inP).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  const dft=S.sales.filter(x=>isDaftraSample(x)&&inP(x));
+  const per=draft.sampPeriod||'month',mon=day.slice(0,7),inP=x=>per==='all'?true:per==='day'?x.date===day:String(x.date||'').startsWith(mon);
+  const q=lc(draft.sampQ||''),hit=x=>!q||lc([x.client,x.note,x.invoice,userName(x.user),...(x.lines||[]).map(l=>l.name||pName(l.p))].join(' ')).includes(q);
+  const rf=draft.sampRep||'',byR=x=>!rf||String(x.user||'')===rf;
+  const sortD=(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);
+  const mine=S.samples.filter(x=>x.source!=='daftra'&&inP(x)&&byR(x)&&hit(x)).sort(sortD);
+  const dft=S.samples.filter(x=>x.source==='daftra'&&inP(x)&&byR(x)&&hit(x)).sort(sortD);
   const can=canDo('samples'),rep=myRole()==='rep',lines=draft.sampLines||[{p:'',q:''}];
   const reps=(()=>{const m=S.meta.find(x=>x.id==='users');return m&&m.users?Object.entries(m.users).filter(([k])=>!['0','-1','-2'].includes(k)):[]})();
   const pb=(k,lb)=>`<button type="button" class="sm${per===k?' pri':''}" data-sampper="${k}">${lb}</button>`;
   const qtyOf=x=>(x.lines||[]).reduce((a,l)=>a+num(l.q),0);
   const byRep={};const g=u=>byRep[u]=byRep[u]||{u,n:0,q:0,ok:0,pend:0,dn:0,dq:0};
   mine.forEach(x=>{const r=g(String(x.user||''));r.n++;r.q+=qtyOf(x);const st=(sampReq(x)||{}).status;if(st==='approved')r.ok++;if(st==='pending')r.pend++});
-  dft.forEach(x=>{const r=g(String(x.user||''));r.dq+=num(x.qty)});new Set(dft.map(x=>x.user+'|'+x.invoice)).forEach(k=>g(k.split('|')[0]).dn++);
+  dft.forEach(x=>{const r=g(String(x.user||''));r.dn++;r.dq+=qtyOf(x);const st=(dReq(x)||{}).status;if(st==='approved')r.ok++;if(st==='pending')r.pend++});
+  const st=S.meta.find(x=>x.id==='dsamples-state');
   const form=can?`<section class="sec"><h3>تسجيل عينة لعميل</h3><form class="entry card" id="fSample">
     <div class="fld"><label for="sm-c">العميل</label><input id="sm-c" list="clientList" required placeholder="اسم العميل"></div>
     ${rep?'':`<div class="fld"><label for="sm-u">المندوب</label><select id="sm-u"><option value="">اختر المندوب</option>${reps.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>`}
@@ -1041,20 +1054,28 @@ function vSamples(){
     <div class="fld" style="grid-column:1/-1"><label for="sm-n">ملاحظات المندوب</label><textarea id="sm-n" rows="3" placeholder="رأي العميل، فرصة طلب، موعد متابعة…" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></textarea></div>
     <div class="actions"><button class="pri" type="submit">إرسال للاعتماد</button><span class="muted" style="font-size:.85rem">العينة ما تُعتمد إلا بعد موافقة المدير العام</span></div>
   </form>${clientList()}</section>`:'';
-  return `<div class="sechead"><h2>العينات · ${per==='day'?esc(dayLabel(day)):esc(mon)}</h2><span class="actions">${pb('day','يومي')}${pb('month','شهري')}</span></div>
+  const chipOf=rq=>{if(!rq)return '<span class="muted" style="font-size:.82rem">قبل ١ ديسمبر</span>';const P=SAMPST[rq.status]||SAMPST.pending;return `<span class="chip ${P[0]}">${P[1]}</span>`};
+  const acts=rq=>canDecide()&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:'';
+  const label=per==='all'?'كل الفترات':per==='day'?dayLabel(day):mon;
+  return `<div class="sechead"><h2>العينات · ${esc(label)}</h2><span class="actions">${pb('day','يومي')}${pb('month','شهري')}${pb('all','الكل')}<button type="button" class="sm" id="dsmpPull">🔄 تحديث من دفترة</button></span></div>
+  <div class="actions" style="margin:0 0 10px"><input id="sampQ" type="search" placeholder="بحث: صنف، ملاحظة، رقم فاتورة…" value="${esc(draft.sampQ||'')}" style="flex:1;min-width:180px">${rep?'':`<select id="sampRep" aria-label="المندوب"><option value="">كل المناديب</option>${reps.map(([k,v])=>`<option value="${esc(k)}"${rf===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`}</div>
   ${form}
-  <section class="sec"><h3>حسب المندوب</h3>${tbl('<th>المندوب</th><th class="n">عينات مسجّلة</th><th class="n">الكمية</th><th class="n">معتمدة</th><th class="n">بانتظار الاعتماد</th><th class="n">فواتير عينات في دفترة</th><th class="n">كمية دفترة</th>',Object.values(byRep).map(r=>`<tr><td>${esc(userName(r.u))}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.q)}</td><td class="n">${fmt(r.ok)}</td><td class="n">${fmt(r.pend)}</td><td class="n">${fmt(r.dn)}</td><td class="n">${fmt(r.dq)}</td></tr>`),'','لا توجد عينات في هذه الفترة.')}</section>
-  <section class="sec"><h3>العينات المسجّلة وملاحظات المناديب</h3>${mine.length?mine.map(x=>{const rq=sampReq(x),P=SAMPST[(rq||{}).status||'pending'];
+  <section class="sec"><h3>حسب المندوب</h3>${tbl('<th>المندوب</th><th class="n">فواتير عينات دفترة</th><th class="n">كمية دفترة</th><th class="n">عينات مسجّلة بالتطبيق</th><th class="n">كمية التطبيق</th><th class="n">معتمدة</th><th class="n">بانتظار الاعتماد</th>',Object.values(byRep).map(r=>`<tr><td>${esc(userName(r.u))}</td><td class="n">${fmt(r.dn)}</td><td class="n">${fmt(r.dq)}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.q)}</td><td class="n">${fmt(r.ok)}</td><td class="n">${fmt(r.pend)}</td></tr>`),'','لا توجد عينات في هذه الفترة.')}</section>
+  <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة (${fmt(dft.length)})</h3><span class="sub">عميل "عينات" · المندوب، الصنف، الكمية، والملاحظة المكتوبة على الفاتورة${st&&st.data?'':''}${st?` · آخر تحديث ${esc(timeOf(st.at))}`:''}</span></div>
+    ${dft.length?dft.slice(0,300).map(x=>{const rq=dReq(x);return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${rq&&rq.status==='approved'?'var(--good)':rq&&rq.status==='rejected'?'var(--bad)':rq?'var(--warn)':'var(--line)'}">
+      <div class="sechead" style="margin:0"><b>🧾 فاتورة ${esc(x.invoice)} · ${esc(x.date)}</b>${chipOf(rq)}</div>
+      <span><b>المندوب:</b> ${esc(userName(x.user))}</span>
+      <span><b>الأصناف:</b> ${(x.lines||[]).map(l=>`${esc(l.name||pName(l.p))} × <b>${fmt(l.q)}</b>${l.unit?' '+esc(l.unit):''}`).join('، ')||'<span class="muted">—</span>'}</span>
+      ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px"><b>الملاحظة على الفاتورة:</b> ${esc(x.note)}</div>`:'<span class="muted" style="font-size:.85rem">ما فيه ملاحظة على الفاتورة</span>'}
+      ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}${acts(rq)}</div>`}).join('')+(dft.length>300?`<p class="muted">يظهر أحدث 300 فاتورة. استخدم البحث أو اختر شهر.</p>`:''):'<p class="muted">لا توجد فواتير عينات في هذه الفترة. اضغط "🔄 تحديث من دفترة" إذا ما ظهرت.</p>'}</section>
+  <section class="sec"><h3>العينات المسجّلة بالتطبيق وملاحظات المناديب</h3>${mine.length?mine.map(x=>{const rq=sampReq(x),P=SAMPST[(rq||{}).status||'pending'];
     return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${(rq||{}).status==='approved'?'var(--good)':(rq||{}).status==='rejected'?'var(--bad)':'var(--warn)'}">
       <div class="sechead" style="margin:0"><b>🎁 ${esc(x.client)}</b><span class="chip ${P[0]}">${P[1]}</span></div>
-      <span>${(x.lines||[]).map(l=>`${esc(pName(l.p))} × ${fmt(l.q)}`).join('، ')}</span>
+      <span>${(x.lines||[]).map(l=>`${esc(l.name||pName(l.p))} × ${fmt(l.q)}`).join('، ')}</span>
       <span class="muted" style="font-size:.85rem">المندوب <b>${esc(userName(x.user))}</b> · ${esc(x.date)} · سجّلها ${esc(x.byName||personName(x.createdBy))}</span>
       ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px"><b>ملاحظات المندوب:</b> ${esc(x.note)}</div>`:''}
-      ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}
-      ${canDecide()&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة في هذه الفترة.</p>'}</section>
-  <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة</h3><span class="sub">فواتير على عميل "عينات"</span></div>${tbl('<th>التاريخ</th><th>الفاتورة</th><th>المندوب</th><th>الصنف</th><th class="n">الكمية</th><th>الاعتماد</th>',dft.map(x=>{const rq=byId('changes','chg-smpd-'+x.invoice),P=rq?SAMPST[rq.status]||SAMPST.pending:null;
-    return `<tr><td>${esc(x.date)}</td><td>${esc(x.invoice)}</td><td>${esc(userName(x.user))}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)}</td><td>${P?`<span class="chip ${P[0]}">${P[1]}</span>${canDecide()&&rq.status==='pending'?` <button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓</button> <button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕</button>`:''}`:'<span class="muted">قبل ١ ديسمبر</span>'}</td></tr>`}),'','لا توجد فواتير عينات في هذه الفترة.')}</section>`}
-async function saveSample(){
+      ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}${acts(rq)}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة بالتطبيق في هذه الفترة.</p>'}</section>`}
+const dReq=x=>byId('changes','chg-smpd-'+x.invoice)||null;async function saveSample(){
   const client=val('sm-c'),user=myRole()==='rep'?myRep():val('sm-u');
   const lines=(draft.sampLines||[]).filter(l=>l.p&&num(l.q)>0).map(l=>({p:l.p,q:num(l.q)}));
   if(!client){toast('اكتب اسم العميل');return}if(!user){toast(myRole()==='rep'?'حسابك غير مربوط باسمك في دفترة. راجع المدير العام':'اختر المندوب');return}
@@ -1744,6 +1765,8 @@ document.addEventListener('change',e=>{
   if(t.id==='day'){if(t.value){day=t.value;draft.issueOrder='';render()}}
   if(t.id==='vs-img'){addVisPics(t.files||[]);t.value='';return}
   if(t.id==='visRep'){draft.visRep=t.value;render();return}
+  if(t.id==='sampRep'){draft.sampRep=t.value;render();return}
+  if(t.id==='sampQ'){draft.sampQ=t.value;render();return}
   if(t.id==='i-o'){
     draft.issueOrder=t.value; const o=byId('orders',t.value), p=o&&byId('products',o.productId);
     if(p&&(p.bom||[]).length){draft.issueLines=p.bom.map(l=>{const g=num(l.q)*num(o.qty),m=byId('materials',l.m),pk=m&&num(m.pack);return {m:l.m,q:String(+(pk?g/pk:g).toFixed(3))}});draft.issueLines.forEach((l,i)=>{[ 'il-m-'+i,'il-q-'+i].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()})});}
@@ -1790,6 +1813,7 @@ document.addEventListener('click',async e=>{
     b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
   if(b.id==='notifOn'){try{const p=await Notification.requestPermission();if(p==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('🔔 تم تفعيل التنبيهات',{body:'بيوصلك تنبيه مع كل عينة جديدة',icon:'icon-192.png'})).catch(()=>{});toast('تم تفعيل التنبيهات')}else toast('ما تم السماح بالتنبيهات. تقدر تفعّلها من إعدادات المتصفح')}catch(e){toast('جهازك ما يدعم التنبيهات')}render();return}
+  if(b.id==='dsmpPull'){b.disabled=true;b.textContent='⏳ جارٍ التحديث…';await pullDaftraSamples(true);render();return}
   if(b.dataset.visper){draft.visPeriod=b.dataset.visper;render();return}
   if(b.dataset.rmvpic!==undefined){const p=(draft.visPics||[]).splice(+b.dataset.rmvpic,1)[0];if(p)URL.revokeObjectURL(p.url);render();return}
   if(b.dataset.visdone){const x=byId('visits',b.dataset.visdone);if(x&&await put('visits',{...x,closed:true,closedAt:Date.now()}))toast('تم تسجيل المتابعة');return}
