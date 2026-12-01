@@ -709,11 +709,35 @@ async function startData(session){
   loaded=new Set(COLS);
   if(RT)SB.removeChannel(RT);
   RT=SB.channel('ziz-live')
-    .on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE')applyRow(p.old,true);else applyRow(p.new);render()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE')applyRow(p.old,true);else applyRow(p.new);
+      if(p.eventType==='INSERT'&&p.new&&p.new.col==='changes'&&p.new.data&&p.new.data.kind==='sample')notifySample(p.new.data);
+      if(p.eventType!=='DELETE'&&p.new&&p.new.col==='sales')syncDaftraSamples();
+      render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},async()=>{await loadProfiles();render()})
     .subscribe();
   unlock();
+  syncDaftraSamples();
 }
+/* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
+const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
+const notifBtn=()=>('Notification' in window)&&Notification.permission==='default'?`<button type="button" class="sm" id="notifOn">🔔 فعّل تنبيهات الجوال</button>`:'';
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.6)}catch(e){}}
+function notifySample(c){
+  if(!canDecide()||c.status!=='pending'||(c.by===ME&&c.source!=='daftra'))return;
+  const title='🎁 عينة جديدة بانتظار اعتمادك',body=`${c.byName||userName(c.rep)}: ${c.label||''}`;
+  toast(title+' · '+(c.label||''));beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'smp-'+c.id,data:{url:'./#changes'}})).catch(()=>{})}
+/* Daftra invoices on a "عينات" client become sample approvals too (from 1 Dec 2026 on, one per invoice) */
+const SMP_FROM='2026-12-01';let smpSyncing=false;
+async function syncDaftraSamples(){
+  if(smpSyncing||!canDecide()||!SB)return;smpSyncing=true;
+  try{const inv={};S.sales.filter(x=>isDaftraSample(x)&&x.date>=SMP_FROM).forEach(x=>{const k=String(x.invoice);(inv[k]=inv[k]||[]).push(x)});
+    const rows=Object.entries(inv).filter(([k])=>!RAW.changes.has('chg-smpd-'+k)).map(([k,ls])=>{const f=ls[0],id='chg-smpd-'+k;
+      return {col:'changes',id,data:{id,kind:'sample',source:'daftra',col:'sales',docId:'',invoice:k,action:'sample',dept:'المبيعات',
+        label:`فاتورة عينات ${k} · ${ls.map(l=>pName(l.productId)+' × '+fmt(l.qty)).join('، ')} · ${f.date}`,reason:'',rep:String(f.user||''),by:'daftra',byName:userName(f.user)+' · دفترة',at:Date.now(),createdAt:Date.now(),status:'pending'}}});
+    if(rows.length)await SB.from('docs').upsert(rows,{onConflict:'col,id',ignoreDuplicates:true});
+  }catch(e){}finally{smpSyncing=false}}
 function stopData(){if(RT&&SB){SB.removeChannel(RT);RT=null}COLS.forEach(c=>{RAW[c].clear();S[c]=[]});PROFILES=[];MYPROFILE=null;ME=null}
 
 /* ---------- form state keeping across live re-renders ---------- */
@@ -733,6 +757,7 @@ function render(){
   const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,visits:vVisits,marketing:vMarketing,attendance:vAttendance}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
+  if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
@@ -1027,7 +1052,8 @@ function vSamples(){
       ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px"><b>ملاحظات المندوب:</b> ${esc(x.note)}</div>`:''}
       ${rq&&rq.rejectNote?`<div class="note">سبب الرفض: ${esc(rq.rejectNote)}</div>`:''}
       ${canDecide()&&rq&&rq.status==='pending'?`<div class="actions"><button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`}).join(''):'<p class="muted">لا توجد عينات مسجّلة في هذه الفترة.</p>'}</section>
-  <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة</h3><span class="sub">فواتير على عميل "عينات"</span></div>${tbl('<th>التاريخ</th><th>الفاتورة</th><th>المندوب</th><th>الصنف</th><th class="n">الكمية</th>',dft.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.invoice)}</td><td>${esc(userName(x.user))}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)}</td></tr>`),'','لا توجد فواتير عينات في هذه الفترة.')}</section>`}
+  <section class="sec"><div class="sechead"><h3>فواتير العينات من دفترة</h3><span class="sub">فواتير على عميل "عينات"</span></div>${tbl('<th>التاريخ</th><th>الفاتورة</th><th>المندوب</th><th>الصنف</th><th class="n">الكمية</th><th>الاعتماد</th>',dft.map(x=>{const rq=byId('changes','chg-smpd-'+x.invoice),P=rq?SAMPST[rq.status]||SAMPST.pending:null;
+    return `<tr><td>${esc(x.date)}</td><td>${esc(x.invoice)}</td><td>${esc(userName(x.user))}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)}</td><td>${P?`<span class="chip ${P[0]}">${P[1]}</span>${canDecide()&&rq.status==='pending'?` <button type="button" class="pri sm" data-chg="${esc(rq.id)}" data-ok="1">✓</button> <button type="button" class="sm" data-chg="${esc(rq.id)}" data-ok="0">✕</button>`:''}`:'<span class="muted">قبل ١ ديسمبر</span>'}</td></tr>`}),'','لا توجد فواتير عينات في هذه الفترة.')}</section>`}
 async function saveSample(){
   const client=val('sm-c'),user=myRole()==='rep'?myRep():val('sm-u');
   const lines=(draft.sampLines||[]).filter(l=>l.p&&num(l.q)>0).map(l=>({p:l.p,q:num(l.q)}));
@@ -1763,6 +1789,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='approveAllPosts'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
+  if(b.id==='notifOn'){try{const p=await Notification.requestPermission();if(p==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('🔔 تم تفعيل التنبيهات',{body:'بيوصلك تنبيه مع كل عينة جديدة',icon:'icon-192.png'})).catch(()=>{});toast('تم تفعيل التنبيهات')}else toast('ما تم السماح بالتنبيهات. تقدر تفعّلها من إعدادات المتصفح')}catch(e){toast('جهازك ما يدعم التنبيهات')}render();return}
   if(b.dataset.visper){draft.visPeriod=b.dataset.visper;render();return}
   if(b.dataset.rmvpic!==undefined){const p=(draft.visPics||[]).splice(+b.dataset.rmvpic,1)[0];if(p)URL.revokeObjectURL(p.url);render();return}
   if(b.dataset.visdone){const x=byId('visits',b.dataset.visdone);if(x&&await put('visits',{...x,closed:true,closedAt:Date.now()}))toast('تم تسجيل المتابعة');return}
