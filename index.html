@@ -732,7 +732,7 @@ function notifySample(c){
 const SMP_FROM='2026-12-01';let smpSyncing=false;
 async function syncDaftraSamples(){
   if(smpSyncing||!canDecide()||!SB)return;smpSyncing=true;
-  try{const rows=S.samples.filter(x=>x.source==='daftra'&&x.date>=SMP_FROM&&!RAW.changes.has('chg-smpd-'+x.invoice)).map(x=>{const id='chg-smpd-'+x.invoice;
+  try{const rows=S.samples.filter(x=>x.source==='daftra'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&x.date>=SMP_FROM&&!RAW.changes.has('chg-smpd-'+x.invoice)).map(x=>{const id='chg-smpd-'+x.invoice;
       return {col:'changes',id,data:{id,kind:'sample',source:'daftra',col:'samples',docId:x.id,invoice:x.invoice,action:'sample',dept:'المبيعات',
         label:`فاتورة عينات ${x.invoice} · ${smpLines(x)} · ${x.date}`,reason:x.note||'',rep:String(x.user||''),by:'daftra',byName:userName(x.user)+' · دفترة',at:Date.now(),createdAt:Date.now(),status:'pending'}}});
     if(rows.length)await SB.from('docs').upsert(rows,{onConflict:'col,id',ignoreDuplicates:true});
