@@ -534,6 +534,7 @@ function vTasks(){
   ${depts.length>1?`<div class="card actions" style="flex-wrap:wrap"><span class="muted">القسم:</span>${fb('all','الكل',all)}${depts.map(k=>fb(k,DEPTS[k],all.filter(t=>t.dept===k))).join('')}</div>`:''}
   ${future?'<div class="note info">هذا يوم قادم. تقدر تشوف المهام، والتسجيل يكون في يومها.</div>':''}
   ${groups||`<div class="card" style="text-align:center;padding:28px"><p class="muted" style="margin:0">لا توجد مهام لهذا اليوم${mgr?'. أضف مهام من النموذج تحت، أو اضغط "إضافة المهام المقترحة".':'.'}</p></div>`}`;
+  h+=taskLogForm();
   if(mgr)h+=tasksAdmin();
   return h}
 /* ---------- attendance: check in / out with the phone's location, checked against the work sites ---------- */
@@ -677,6 +678,31 @@ async function markTask(id,s){
   if(!await put('tasks',{...(mine||{}),id:mid,kind:'mark',ref:id,date:day,state:s,note:pub?pub.txt:note,link:pub?pub.link:'',by:ME,byName:personName(ME),at:Date.now()}))return;
   if(pub){await rawPut('changes',{id:'chg-pub-'+uid(),kind:'publish',col:'tasks',docId:mid,action:'publish',dept:DEPTS[t.dept],label:t.title+' · '+day,link:pub.link,reason:pub.txt,by:ME,byName:personName(ME),at:Date.now(),status:'pending'});toast('أُرسل للمدير العام. لا تنشره قبل الاعتماد')}
   else toast(s==='done'?'تم تسجيل الإنجاز ✓':'تم التسجيل')}
+/* the working day shown on every tab, with quick previous / today / next */
+function dateBar(){const t=todayISO(),rel=day===t?'اليوم':day===shiftDay(t,-1)?'أمس':day===shiftDay(t,1)?'بكرة':'';
+  return `<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:10px;border-inline-start:4px solid var(--accent)">
+    <span style="font-weight:700">📅 ${esc(dayLabel(day))}${rel?` <span class="chip ${day===t?'done':''}">${rel}</span>`:''}</span>
+    <span class="actions" style="gap:6px"><button type="button" class="sm" data-dshift="-1" aria-label="اليوم السابق">→ السابق</button>${day!==t?'<button type="button" class="sm pri" data-dshift="0">اليوم</button>':''}<button type="button" class="sm" data-dshift="1" aria-label="اليوم التالي">التالي ←</button><input type="date" data-daybar="1" value="${esc(day)}" aria-label="اختر التاريخ" style="padding:4px 6px"></span></div>`}
+/* any employee logs a task they did today that was not on the list */
+function taskLogForm(){
+  if(!canDo('tasks')||day>todayISO())return '';
+  const R=myRole(),ds=R==='owner'||R==='admin'?Object.keys(DEPTS):myDepts();if(!ds.length)return '';
+  return `<section class="sec"><div class="sechead"><h3>✍️ سجّل مهمة سوّيتها</h3><span class="sub">شغل سوّيته وما كان في القائمة · يتسجّل باسمك على ${esc(dayLabel(day))}</span></div>
+  <form class="entry card" id="fTaskLog">
+    <div class="fld" style="grid-column:1/-1"><label for="tl-t">المهمة</label><input id="tl-t" required maxlength="120" placeholder="مثال: توصيل طلب عاجل لعميل الروضة"></div>
+    ${ds.length>1?`<div class="fld"><label for="tl-d">القسم</label><select id="tl-d">${ds.map(k=>`<option value="${k}">${esc(DEPTS[k])}</option>`).join('')}</select></div>`:''}
+    <div class="fld"><label for="tl-s">الحالة</label><select id="tl-s"><option value="done">✓ تم</option><option value="part">◐ جزئي</option></select></div>
+    <div class="fld"><label for="tl-tm">الوقت</label><input id="tl-tm" type="time"></div>
+    <div class="fld" style="grid-column:1/-1"><label for="tl-n">ملاحظة</label><input id="tl-n" maxlength="300" placeholder="تفاصيل أو نتيجة (اختياري)"></div>
+    <div class="actions"><button class="pri" type="submit">تسجيل المهمة</button></div>
+  </form></section>`}
+async function saveTaskLog(){
+  const title=val('tl-t');if(!title){toast('اكتب المهمة');return}
+  const ds=myRole()==='owner'||myRole()==='admin'?Object.keys(DEPTS):myDepts(),dept=val('tl-d')||ds[0]||'admin',state=val('tl-s')||'done',note=val('tl-n'),time=val('tl-tm');
+  const tid='tpl-'+uid();
+  clear(['tl-t','tl-n','tl-tm']);skipRestore=true;
+  if(!await put('tasks',{id:tid,kind:'tpl',title,dept,pri:'n',freq:'once',days:[],date:day,time,assignee:ME,note:'سجّلها '+personName(ME),since:day,self:true}))return;
+  if(await put('tasks',{id:'tm-'+uid(),kind:'mark',ref:tid,date:day,state,note,link:'',by:ME,byName:personName(ME),at:Date.now()}))toast('تم تسجيل المهمة ✓')}
 async function seedTasks(only){let n=0;const has=new Set(taskTpls().map(t=>t.dept));for(const [k,arr] of Object.entries(TASK_SEED))if(!has.has(k)&&(!only||k===only))for(const title of arr){if(await rawPut('tasks',{kind:'tpl',title,dept:k,pri:'n',freq:'daily',days:[],date:'',time:'',assignee:'',note:'',since:day}))n++}toast(`أُضيفت ${n} مهمة. عدّل أو احذف اللي ما يناسبك`)}
 function handleErr(e){
   if(e&&(e.code==='42501'||/row-level security/i.test(e.message||''))){toast('صلاحيتك لا تسمح بهذا التعديل');return}
@@ -770,7 +796,7 @@ function render(){
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
-  else h+=V();
+  else{if(ready&&view!=='users')h+=dateBar();h+=V()}
   $('#main').innerHTML=h;
   const WKEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',items:'items',calc:'calc'}[view];
   if(!canWrite||(WKEY&&!canDo(WKEY))) document.querySelectorAll('#main form.entry, #main .wr').forEach(f=>f.classList.add('ro'));
@@ -1697,6 +1723,7 @@ document.addEventListener('submit',async e=>{
   if(f==='fTask'){saveTask();return}
   if(f==='fSample'){saveSample();return}
   if(f==='fVisit'){saveVisit();return}
+  if(f==='fTaskLog'){saveTaskLog();return}
   if(f==='fSite'){const name=val('st-n'),mm=val('st-c').match(/(-?\d{1,3}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/);if(!name||!mm){toast('اكتب اسم الموقع والإحداثيات، أو اضغط "موقعي الحالي"');return}
     const C=attCfg();if(await saveAttCfg({sites:[...C.sites,{name,lat:+mm[1],lng:+mm[2],r:Math.max(30,num(val('st-r'))||150)}]})){clear(['st-n','st-c']);toast('تمت إضافة الموقع')}return}
   if(f==='fShift'){if(await saveAttCfg({start:val('sh-s')||'08:00',end:val('sh-e')||'17:00',grace:Math.max(0,num(val('sh-g')))}))toast('تم حفظ الدوام');return}
@@ -1765,6 +1792,7 @@ document.addEventListener('change',e=>{
   if(t.id==='day'){if(t.value){day=t.value;draft.issueOrder='';render()}}
   if(t.id==='vs-img'){addVisPics(t.files||[]);t.value='';return}
   if(t.id==='visRep'){draft.visRep=t.value;render();return}
+  if(t.dataset.daybar){if(t.value){day=t.value;$('#day').value=day;draft.issueOrder='';render()}return}
   if(t.id==='sampRep'){draft.sampRep=t.value;render();return}
   if(t.id==='sampQ'){draft.sampQ=t.value;render();return}
   if(t.id==='i-o'){
@@ -1813,6 +1841,7 @@ document.addEventListener('click',async e=>{
     b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
   if(b.id==='notifOn'){try{const p=await Notification.requestPermission();if(p==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('🔔 تم تفعيل التنبيهات',{body:'بيوصلك تنبيه مع كل عينة جديدة',icon:'icon-192.png'})).catch(()=>{});toast('تم تفعيل التنبيهات')}else toast('ما تم السماح بالتنبيهات. تقدر تفعّلها من إعدادات المتصفح')}catch(e){toast('جهازك ما يدعم التنبيهات')}render();return}
+  if(b.dataset.dshift!==undefined){const n=+b.dataset.dshift;day=n?shiftDay(day,n):todayISO();$('#day').value=day;draft.issueOrder='';render();return}
   if(b.id==='dsmpPull'){b.disabled=true;b.textContent='⏳ جارٍ التحديث…';await pullDaftraSamples(true);render();return}
   if(b.dataset.visper){draft.visPeriod=b.dataset.visper;render();return}
   if(b.dataset.rmvpic!==undefined){const p=(draft.visPics||[]).splice(+b.dataset.rmvpic,1)[0];if(p)URL.revokeObjectURL(p.url);render();return}
