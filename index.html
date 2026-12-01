@@ -189,6 +189,7 @@ body{margin:0;font-size:14px}
     <a href="#sales">المبيعات</a>
     <a href="#returns">المرتجعات</a>
     <a href="#collections">التحصيلات</a>
+    <a href="#visits" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><rect x="9" y="13" width="6" height="8" rx="1"/><circle cx="18" cy="5" r="2.5"/></svg>زيارات العملاء المحتملين</a>
     <a href="#samples" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-1.5-3-5-4-5.5-1.5S9.5 9 12 9z"/><path d="M12 9c1.5-3 5-4 5.5-1.5S14.5 9 12 9z"/></svg>العينات</a>
     <a href="#items">الأصناف والمواد</a>
     <a href="#calc" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h4"/></svg>حاسبة الإنتاج</a>
@@ -208,15 +209,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','attendance','orders','issues','calc','items','charts','changes'],rep:['today','tasks','attendance','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','attendance','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','tasks','attendance','items','changes'],viewer:['today','tasks','attendance','marketing','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
-const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance'],production:['orders','approve','issues','calc','changes','tasks','attendance'],rep:['orders','changes','tasks','samples','attendance'],accounting:['returns','collections','changes','tasks','attendance'],marketing:['tasks','changes','attendance'],viewer:['attendance'],none:[]};
-const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance'};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','attendance','orders','issues','calc','items','charts','changes'],rep:['today','tasks','attendance','visits','orders','sales','returns','collections','samples','targets','changes'],accounting:['today','tasks','attendance','visits','sales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','tasks','attendance','items','changes'],viewer:['today','tasks','attendance','visits','marketing','orders','issues','sales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits'],production:['orders','approve','issues','calc','changes','tasks','attendance'],rep:['orders','changes','tasks','samples','attendance','visits'],accounting:['returns','collections','changes','tasks','attendance'],marketing:['tasks','changes','attendance'],viewer:['attendance'],none:[]};
+const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits'};
 let IS_OWNER=false,MYEMAIL='';
 const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
@@ -284,7 +285,7 @@ function materialBalance(id){
 /* ---------- storage: Supabase table public.docs (col,id,data) ---------- */
 const RAW={};COLS.forEach(c=>RAW[c]=new Map());
 /* a rep sees only rows that belong to the Daftra rep linked to their account */
-const REP_SCOPED=['sales','returns','collections','orders','samples'];
+const REP_SCOPED=['sales','returns','collections','orders','samples','visits'];
 function rebuild(col){let rows=expand([...RAW[col].values()]);
   if(REP_SCOPED.includes(col)&&myRole()==='rep'){const r=String((MYPROFILE&&MYPROFILE.rep)||'');rows=r?rows.filter(x=>String(x.user||'')===r):[]}
   S[col]=rows}
@@ -729,7 +730,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,marketing:vMarketing,attendance:vAttendance}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,visits:vVisits,marketing:vMarketing,attendance:vAttendance}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
@@ -1037,6 +1038,71 @@ async function saveSample(){
   if(!await put('samples',rec))return;
   await rawPut('changes',{id:'chg-smp-'+uid(),kind:'sample',col:'samples',docId:rec.id,action:'sample',dept:'المبيعات',label:`${client} · ${lines.map(l=>pName(l.p)+' × '+fmt(l.q)).join('، ')} · ${day}`,reason:rec.note,rep:user,by:ME,byName:personName(ME),at:Date.now(),status:'pending'});
   toast('أُرسلت العينة للمدير العام للاعتماد')}
+/* ---------- prospect visits: a rep logs each visit to a potential client, with photos, location and the outcome ---------- */
+const VIS_TYPES=['كافيه','سوبرماركت / تموينات','محل حلويات','مطعم','فندق','شركة / مكتب','أخرى'];
+const VIS_RES={hot:['done','🔥 مهتم جدًا'],warm:['prog','👍 مهتم'],follow:['prog','🔁 يحتاج متابعة'],cold:['low','✕ غير مهتم']};
+/* shrink a photo on the phone before upload (max 1600px, JPEG) so it uploads fast on mobile data */
+async function shrinkPic(file){
+  const img=await new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',.8))}
+function vVisits(){
+  const per=draft.visPeriod||'day',mon=day.slice(0,7),inP=x=>per==='day'?x.date===day:String(x.date||'').startsWith(mon);
+  const rf=draft.visRep||'',all=S.visits.filter(x=>inP(x)&&(!rf||String(x.user||'')===rf)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const can=canDo('visits'),rep=myRole()==='rep',pics=draft.visPics||[];
+  const reps=(()=>{const m=S.meta.find(x=>x.id==='users');return m&&m.users?Object.entries(m.users).filter(([k])=>!['0','-1','-2'].includes(k)):[]})();
+  const pb=(k,lb)=>`<button type="button" class="sm${per===k?' pri':''}" data-visper="${k}">${lb}</button>`;
+  const due=S.visits.filter(x=>x.follow&&x.follow<=todayISO()&&!x.closed&&x.result!=='cold').sort((a,b)=>a.follow<b.follow?-1:1);
+  const byRep={};S.visits.filter(inP).forEach(x=>{const r=byRep[x.user||'']=byRep[x.user||'']||{u:x.user||'',n:0,hot:0,warm:0,follow:0,cold:0,pics:0};r.n++;r[x.result]=(r[x.result]||0)+1;r.pics+=(x.photos||[]).length});
+  const form=can?`<section class="sec"><h3>تسجيل زيارة جديدة</h3><form class="entry card" id="fVisit">
+    <div class="fld"><label for="vs-c">اسم المحل / العميل المحتمل</label><input id="vs-c" required placeholder="مثال: كافيه الريحان"></div>
+    <div class="fld"><label for="vs-t">النشاط</label><select id="vs-t">${VIS_TYPES.map(t=>`<option>${esc(t)}</option>`).join('')}</select></div>
+    ${rep?'':`<div class="fld"><label for="vs-u">المندوب</label><select id="vs-u"><option value="">اختر المندوب</option>${reps.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>`}
+    <div class="fld"><label for="vs-p">المسؤول</label><input id="vs-p" placeholder="اسم صاحب القرار"></div>
+    <div class="fld"><label for="vs-m">الجوال</label><input id="vs-m" type="tel" inputmode="tel" placeholder="05xxxxxxxx"></div>
+    <div class="fld"><label for="vs-a">المدينة / الحي</label><input id="vs-a" placeholder="جدة - الروضة"></div>
+    <div class="fld"><label for="vs-r">نتيجة الزيارة</label><select id="vs-r">${Object.entries(VIS_RES).map(([k,v])=>`<option value="${k}"${k==='warm'?' selected':''}>${v[1]}</option>`).join('')}</select></div>
+    <div class="fld"><label for="vs-f">موعد المتابعة</label><input id="vs-f" type="date"></div>
+    <div class="fld" style="grid-column:1/-1"><label for="vs-n">ملاحظات الزيارة</label><textarea id="vs-n" rows="3" placeholder="وش طلب؟ الأصناف اللي عجبته، الأسعار، المنافسين…" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></textarea></div>
+    <div class="fld" style="grid-column:1/-1"><label>الصور (المحل، الواجهة، الرف، كرت العمل…)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${pics.map((p,i)=>`<span style="position:relative"><img src="${p.url}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button type="button" class="sm ghost" data-rmvpic="${i}" aria-label="حذف الصورة" style="position:absolute;top:2px;inset-inline-end:2px;padding:0 6px;background:#fff">✕</button></span>`).join('')}
+      <label class="sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:10px 14px">📷 أضف صور<input id="vs-img" type="file" accept="image/*" multiple hidden></label>
+      <span class="muted" style="font-size:.85rem">${pics.length?pics.length+' صورة':'حتى 8 صور'}</span></div></div>
+    <div class="actions"><button class="pri" type="submit" id="vsSave">حفظ الزيارة</button><span class="muted" style="font-size:.85rem">يُسجَّل موقعك الجغرافي مع الزيارة تلقائيًا</span></div>
+  </form></section>`:'';
+  const card=x=>{const R=VIS_RES[x.result]||VIS_RES.warm;return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${x.result==='hot'?'var(--good)':x.result==='cold'?'var(--bad)':'var(--warn)'}">
+      <div class="sechead" style="margin:0"><b>🏪 ${esc(x.client)}</b><span class="chip ${R[0]}">${R[1]}</span></div>
+      <span class="muted" style="font-size:.88rem">${esc(x.type||'')}${x.area?' · '+esc(x.area):''}${x.person?' · المسؤول: '+esc(x.person):''}${x.phone?` · <a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`:''}</span>
+      ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px;white-space:pre-line">${esc(x.note)}</div>`:''}
+      ${(x.photos||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${x.photos.map(u=>/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="صورة الزيارة" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`:'').join('')}</div>`:''}
+      <span class="muted" style="font-size:.85rem">المندوب <b>${esc(userName(x.user))}</b> · ${esc(x.date)} ${esc(timeOf(x.createdAt))}${x.lat?` · <a href="https://maps.google.com/?q=${num(x.lat)},${num(x.lng)}" target="_blank" rel="noopener">📍 الموقع ↗</a>`:''}${x.follow?` · متابعة ${esc(x.follow)}${x.closed?' ✓':''}`:''}</span>
+      ${x.follow&&!x.closed&&can?`<div class="actions"><button type="button" class="sm" data-visdone="${esc(x.id)}">✓ تمت المتابعة</button></div>`:''}</div>`};
+  return `<div class="sechead"><h2>زيارات العملاء المحتملين · ${per==='day'?esc(dayLabel(day)):esc(mon)}</h2><span class="actions">${pb('day','يومي')}${pb('month','شهري')}${rep?'':`<select id="visRep" aria-label="المندوب"><option value="">كل المناديب</option>${reps.map(([k,v])=>`<option value="${esc(k)}"${rf===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`}</span></div>
+  ${form}
+  ${due.length?`<section class="sec"><h3>🔔 متابعات مستحقة (${due.length})</h3>${due.map(card).join('')}</section>`:''}
+  <section class="sec"><h3>حسب المندوب</h3>${tbl('<th>المندوب</th><th class="n">الزيارات</th><th class="n">🔥 مهتم جدًا</th><th class="n">👍 مهتم</th><th class="n">🔁 متابعة</th><th class="n">✕ غير مهتم</th><th class="n">الصور</th>',Object.values(byRep).map(r=>`<tr><td>${esc(userName(r.u))}</td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.hot)}</td><td class="n">${fmt(r.warm)}</td><td class="n">${fmt(r.follow)}</td><td class="n">${fmt(r.cold)}</td><td class="n">${fmt(r.pics)}</td></tr>`),'','لا توجد زيارات في هذه الفترة.')}</section>
+  <section class="sec"><h3>الزيارات</h3>${all.length?all.map(card).join(''):'<p class="muted">لا توجد زيارات مسجّلة في هذه الفترة.</p>'}</section>`}
+async function addVisPics(files){
+  const cur=draft.visPics||[];const add=[...files].filter(f=>/^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)).slice(0,8-cur.length);
+  if(!add.length){toast(cur.length>=8?'الحد 8 صور للزيارة':'اختر صورًا');return}
+  for(const f of add){try{const b=await shrinkPic(f);if(b)cur.push({blob:b,url:URL.createObjectURL(b)})}catch(e){toast('تعذّر قراءة صورة: '+f.name)}}
+  draft.visPics=cur;render()}
+async function saveVisit(){
+  const client=val('vs-c'),user=myRole()==='rep'?myRep():val('vs-u');
+  if(!client){toast('اكتب اسم المحل');return}if(!user){toast(myRole()==='rep'?'حسابك غير مربوط باسمك في دفترة. راجع المدير العام':'اختر المندوب');return}
+  const btn=document.getElementById('vsSave');if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ الحفظ…'}
+  const id='vis-'+uid(),pics=draft.visPics||[],photos=[];let pos=null;
+  try{pos=await Promise.race([getPos(),new Promise(r=>setTimeout(()=>r(null),8000))])}catch(e){}
+  for(let i=0;i<pics.length;i++){const path=`${day}/${id}-${i}.jpg`;
+    const {error}=await SB.storage.from('visits').upload(path,pics[i].blob,{contentType:'image/jpeg',upsert:false});
+    if(error){toast('تعذّر رفع الصور: '+error.message);if(btn){btn.disabled=false;btn.textContent='حفظ الزيارة'}return}
+    photos.push(SB.storage.from('visits').getPublicUrl(path).data.publicUrl)}
+  const rec={id,date:day,client,type:val('vs-t'),person:val('vs-p'),phone:val('vs-m'),area:val('vs-a'),result:val('vs-r')||'warm',follow:val('vs-f'),note:val('vs-n'),photos,user,createdBy:ME,byName:personName(ME)};
+  if(pos){rec.lat=+pos.latitude.toFixed(6);rec.lng=+pos.longitude.toFixed(6);rec.acc=Math.round(pos.accuracy)}
+  if(!await put('visits',rec)){if(btn){btn.disabled=false;btn.textContent='حفظ الزيارة'}return}
+  pics.forEach(p=>URL.revokeObjectURL(p.url));draft.visPics=[];clear(['vs-c','vs-p','vs-m','vs-a','vs-f','vs-n']);skipRestore=true;
+  toast(`تم حفظ الزيارة${photos.length?' مع '+photos.length+' صورة':''} ✓`);render()}
 function clientList(){const s=new Set();['sales','returns','collections'].forEach(c=>S[c].forEach(x=>{if(x.client)s.add(x.client)}));return `<datalist id="clientList">${[...s].slice(0,800).map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`}
 
 /* ---------- production calculator: recipe grams per piece x pieces -> grams, kg, packs ---------- */
@@ -1583,6 +1649,7 @@ document.addEventListener('submit',async e=>{
   if(f==='fDaftraKey'){saveDaftraKey();return}
   if(f==='fTask'){saveTask();return}
   if(f==='fSample'){saveSample();return}
+  if(f==='fVisit'){saveVisit();return}
   if(f==='fSite'){const name=val('st-n'),mm=val('st-c').match(/(-?\d{1,3}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/);if(!name||!mm){toast('اكتب اسم الموقع والإحداثيات، أو اضغط "موقعي الحالي"');return}
     const C=attCfg();if(await saveAttCfg({sites:[...C.sites,{name,lat:+mm[1],lng:+mm[2],r:Math.max(30,num(val('st-r'))||150)}]})){clear(['st-n','st-c']);toast('تمت إضافة الموقع')}return}
   if(f==='fShift'){if(await saveAttCfg({start:val('sh-s')||'08:00',end:val('sh-e')||'17:00',grace:Math.max(0,num(val('sh-g')))}))toast('تم حفظ الدوام');return}
@@ -1649,6 +1716,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='day'){if(t.value){day=t.value;draft.issueOrder='';render()}}
+  if(t.id==='vs-img'){addVisPics(t.files||[]);t.value='';return}
+  if(t.id==='visRep'){draft.visRep=t.value;render();return}
   if(t.id==='i-o'){
     draft.issueOrder=t.value; const o=byId('orders',t.value), p=o&&byId('products',o.productId);
     if(p&&(p.bom||[]).length){draft.issueLines=p.bom.map(l=>{const g=num(l.q)*num(o.qty),m=byId('materials',l.m),pk=m&&num(m.pack);return {m:l.m,q:String(+(pk?g/pk:g).toFixed(3))}});draft.issueLines.forEach((l,i)=>{[ 'il-m-'+i,'il-q-'+i].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()})});}
@@ -1694,6 +1763,9 @@ document.addEventListener('click',async e=>{
   if(b.id==='approveAllPosts'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
+  if(b.dataset.visper){draft.visPeriod=b.dataset.visper;render();return}
+  if(b.dataset.rmvpic!==undefined){const p=(draft.visPics||[]).splice(+b.dataset.rmvpic,1)[0];if(p)URL.revokeObjectURL(p.url);render();return}
+  if(b.dataset.visdone){const x=byId('visits',b.dataset.visdone);if(x&&await put('visits',{...x,closed:true,closedAt:Date.now()}))toast('تم تسجيل المتابعة');return}
   if(b.id==='addSLine'){draft.sampLines=[...(draft.sampLines||[{p:'',q:''}]),{p:'',q:''}];render();return}
   if(b.dataset.rmsline!==undefined){const a=[...(draft.sampLines||[{p:'',q:''}])];a.splice(+b.dataset.rmsline,1);draft.sampLines=a.length?a:[{p:'',q:''}];document.querySelectorAll('[data-sline]').forEach(el=>el.remove());render();return}
   if(b.dataset.colper){draft.colPeriod=b.dataset.colper;render();return}
