@@ -1713,11 +1713,13 @@ function vItemSales(){
   const unitTxt=metric==='qty'?'الكمية':'المبلغ '+(vat?'شامل الضريبة':'بدون ضريبة');
   let body='';
   if(pf){ /* one product: a row per period with sold, returned and net */
-    const R=M[pf]||{};const rows=pers.map(k=>{const c=R[k];return `<tr><td>${esc(perLabel(k,g))}</td><td class="n">${f(c&&c.sq)}</td><td class="n">${f(c&&c.sa)}</td><td class="n">${f(c&&c.rq)}</td><td class="n">${f(c&&c.ra)}</td><td class="n"><b>${f(c&&(c.sq-c.rq))}</b></td><td class="n"><b>${f(c&&(c.sa-c.ra))}</b></td></tr>`});
+    const R=M[pf]||{};const rows=pers.filter(k=>R[k]&&(R[k].sq||R[k].rq||R[k].sa||R[k].ra)).map(k=>{const c=R[k];return `<tr><td>${esc(perLabel(k,g))}</td><td class="n">${f(c&&c.sq)}</td><td class="n">${f(c&&c.sa)}</td><td class="n">${f(c&&c.rq)}</td><td class="n">${f(c&&c.ra)}</td><td class="n"><b>${f(c&&(c.sq-c.rq))}</b></td><td class="n"><b>${f(c&&(c.sa-c.ra))}</b></td></tr>`});
     const S2=fn=>pers.reduce((a,k)=>a+(R[k]?fn(R[k]):0),0);
     body=`<section class="sec"><h3>${esc(pName(pf))}</h3>${tbl(`<th>${ISP[g]}</th><th class="n">مباع (كمية)</th><th class="n">مباع (مبلغ)</th><th class="n">مرتجع (كمية)</th><th class="n">مرتجع (مبلغ)</th><th class="n">صافي الكمية</th><th class="n">صافي المبلغ</th>`,rows,
       `<td>الإجمالي</td><td class="n">${f(S2(c=>c.sq))}</td><td class="n">${f(S2(c=>c.sa))}</td><td class="n">${f(S2(c=>c.rq))}</td><td class="n">${f(S2(c=>c.ra))}</td><td class="n"><b>${f(S2(c=>c.sq-c.rq))}</b></td><td class="n"><b>${f(S2(c=>c.sa-c.ra))}</b></td>`,'لا توجد مبيعات.')}</section>`;
-  }else{ /* all products: product rows x period columns */
+  }else{ /* all products: product rows x period columns, only the periods that had sales */
+    const act=pers.filter(k=>prods.some(o=>{const c=M[o.p][k];return c&&(c.s||c.r||c.sq||c.rq)}));const pers0=pers;
+    if(act.length)pers.splice(0,pers.length,...act);
     const colT=pers.map(k=>prods.reduce((a,o)=>a+net(M[o.p][k]),0)),grand=colT.reduce((a,b)=>a+b,0);
     body=`<section class="sec">${tbl(`<th>الصنف</th>${pers.map(k=>`<th class="n">${esc(perLabel(k,g))}</th>`).join('')}<th class="n">الإجمالي</th>`,
       prods.map(o=>`<tr><td><button type="button" class="sm ghost" data-isprod="${esc(o.p)}" title="تفاصيل الصنف">${esc(o.name)}</button></td>${pers.map(k=>`<td class="n">${f(net(M[o.p][k]))}</td>`).join('')}<td class="n"><b>${f(o.t)}</b></td></tr>`),
