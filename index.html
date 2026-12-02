@@ -184,6 +184,8 @@ body{margin:0;font-size:14px}
     <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
     <a href="#attendance" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>الحضور والانصراف</a>
     <a href="#marketing" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>التسويق<span class="chip prog" id="mktBadge" hidden></span></a>
+    <a href="#team" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/></svg>الفريق</a>
+    <a href="#help" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6"/><path d="M12 17.5h.01"/></svg>المساعدة<span class="chip prog" id="helpBadge" hidden></span></a>
     <a href="#social" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>السوشل ميديا</a>
     <a href="#orders">الطلبات اليومية</a>
     <a href="#issues">صرف المواد الأولية</a>
@@ -211,15 +213,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','social','tasks','attendance','items','changes'],viewer:['today','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
-const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits'],production:['orders','approve','issues','calc','changes','tasks','attendance'],rep:['orders','changes','tasks','samples','attendance','visits'],accounting:['returns','collections','changes','tasks','attendance'],marketing:['tasks','changes','attendance'],viewer:['attendance'],none:[]};
-const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits'};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','team','help','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','team','help','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','team','help','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','social','tasks','attendance','items','changes'],viewer:['today','team','help','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help'],production:['orders','approve','issues','calc','changes','tasks','attendance','help'],rep:['orders','changes','tasks','samples','attendance','visits','help'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help'],viewer:['attendance','help'],none:[]};
+const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help'};
 let IS_OWNER=false,MYEMAIL='';
 const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
@@ -674,6 +676,91 @@ async function saveSocForm(){
   const rec={id,url,p:val('sc-p')||socGuess(url),name:val('sc-n').trim(),owner:val('sc-o').trim(),followers:num(val('sc-f'))||'',note:val('sc-t').trim(),by:ME,at:Date.now()};
   const next=L.some(x=>x.id===id)?L.map(x=>x.id===id?rec:x):[...L,rec];
   if(await saveSoc(next)){draft.socEdit='';clear(['sc-u','sc-n','sc-o','sc-f','sc-t']);toast(L.some(x=>x.id===id)?'تم حفظ التعديل':'تمت إضافة الحساب');render()}}
+/* ---------- the team: everyone with an app account, by department, with how to reach them ---------- */
+const HELP_DEPTS={...DEPTS,it:'مشكلة في التطبيق أو دفترة'};
+const teamMeta=()=>S.meta.find(x=>x.id==='team')||{id:'team',members:{}};
+const teamInfo=id=>(teamMeta().members||{})[id]||{};
+const memberDept=p=>teamInfo(p.id).dept||(p.role==='owner'||p.role==='admin'?'admin':(ROLE_DEPT[p.role]||[])[0]||'admin');
+const teamList=()=>PROFILES.filter(p=>p.role&&p.role!=='none');
+const roleName=r=>r==='owner'?'المالك':ROLES[r]||r;
+/* who answers a help request: the person it was sent to, else everyone in that department; managers see all */
+const helpHandlers=q=>q.to?[q.to]:teamList().filter(p=>q.dept==='it'||q.dept==='admin'?(p.role==='owner'||p.role==='admin'):memberDept(p)===q.dept||(ROLE_DEPT[p.role]||[]).includes(q.dept)).map(p=>p.id);
+const helpReqs=()=>S.help.filter(x=>x.kind==='req');
+const helpUpds=q=>S.help.filter(x=>x.kind==='upd'&&x.ref===q.id).sort((a,b)=>(a.at||0)-(b.at||0));
+const helpState=q=>{const u=helpUpds(q).filter(x=>x.status);return u.length?u[u.length-1].status:'open'};
+const forMe=q=>q.by!==ME&&helpHandlers(q).includes(ME);
+const myOpenHelp=()=>helpReqs().filter(q=>forMe(q)&&helpState(q)!=='done');
+const HST={open:['low','🆕 جديد'],doing:['prog','⏳ قيد المعالجة'],done:['done','✅ انحل']};
+const telOf=s=>String(s||'').replace(/[^\d+]/g,''),waOf=s=>{let d=String(s||'').replace(/\D/g,'');if(d.startsWith('05'))d='966'+d.slice(1);else if(d.startsWith('5')&&d.length===9)d='966'+d;return d};
+function vTeam(){
+  const mgr=canDecide(),L=teamList(),ed=draft.teamEdit?L.find(p=>p.id===draft.teamEdit):null;
+  const groups={};L.forEach(p=>{const d=memberDept(p);(groups[d]=groups[d]||[]).push(p)});
+  const card=p=>{const t=teamInfo(p.id),nm=p.name||showLogin(p.email)||'مستخدم',tel=telOf(t.phone),wa=waOf(t.phone);
+    return `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:12px">
+    <div style="display:flex;gap:10px;align-items:center"><span style="width:40px;height:40px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-weight:700;font-size:1.1rem">${esc(nm.trim().charAt(0))}</span>
+      <div><b>${esc(nm)}</b>${p.id===ME?' <span class="chip">أنت</span>':''}<div class="muted" style="font-size:.82rem">${esc(t.title||roleName(p.role))}</div></div></div>
+    <div class="actions" style="gap:6px;flex-wrap:wrap">${tel?`<a class="sm" href="tel:${esc(tel)}">📞 اتصال</a>`:''}${wa.length>=10?`<a class="sm" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}
+      ${p.id!==ME?`<button type="button" class="sm pri" data-helpto="${esc(p.id)}">🆘 اطلب مساعدة</button>`:''}${mgr?`<button type="button" class="sm ghost" data-teamedit="${esc(p.id)}">تعديل</button>`:''}</div></div>`};
+  let h=`<div class="sechead"><h2>👥 فريق زيزكوكيز</h2><span class="sub">${fmt(L.length)} شخص · اضغط "اطلب مساعدة" ويوصله طلبك مع تنبيه</span></div>`;
+  h+=Object.keys(HELP_DEPTS).filter(d=>groups[d]).map(d=>`<section class="sec"><h3>${esc(HELP_DEPTS[d])} <span class="chip">${fmt(groups[d].length)}</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${groups[d].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(card).join('')}</div></section>`).join('');
+  if(mgr&&ed){const t=teamInfo(ed.id);h+=`<section class="sec card" style="gap:10px"><div class="sechead" style="margin:0"><h3>✏️ ${esc(ed.name||ed.email||'')}</h3><button type="button" class="sm ghost" id="teamCancel">إلغاء</button></div>
+    <form class="entry" id="fTeam"><div class="fld"><label for="tm-t">المسمى الوظيفي</label><input id="tm-t" value="${esc(t.title||'')}" placeholder="مثال: مشرف الإنتاج"></div>
+      <div class="fld"><label for="tm-p">الجوال</label><input id="tm-p" dir="ltr" value="${esc(t.phone||'')}" placeholder="05xxxxxxxx"></div>
+      <div class="fld"><label for="tm-d">القسم</label><select id="tm-d">${Object.keys(DEPTS).map(k=>`<option value="${k}"${memberDept(ed)===k?' selected':''}>${esc(DEPTS[k])}</option>`).join('')}</select></div>
+      <div class="actions"><button class="pri" type="submit">حفظ</button></div></form></section>`}
+  else if(mgr)h+=`<p class="muted" style="font-size:.85rem">الأعضاء هم حسابات التطبيق. لإضافة شخص جديد: ادعه من تبويب الصلاحيات، وبعدين اضغط "تعديل" عنده وأضف جواله ومسماه وقسمه.</p>`;
+  return h}
+async function saveTeamForm(){const m=teamMeta(),id=draft.teamEdit;if(!id)return;
+  const members={...(m.members||{}),[id]:{title:val('tm-t').trim(),phone:val('tm-p').trim(),dept:val('tm-d')}};
+  if(await put('meta',{...m,id:'team',members})){draft.teamEdit='';toast('تم الحفظ');render()}}
+/* ---------- help: anyone asks the right department or person; they get an alert and follow it until solved ---------- */
+function vHelp(){
+  const to=draft.helpTo?PROFILES.find(p=>p.id===draft.helpTo):null,mgr=canDecide();
+  const R=helpReqs().sort((a,b)=>(b.at||0)-(a.at||0)),f=draft.helpF||'open';
+  const flt=q=>f==='all'||(f==='done'?helpState(q)==='done':helpState(q)!=='done');
+  const toMe=R.filter(forMe).filter(flt),mine=R.filter(q=>q.by===ME).filter(flt),others=mgr?R.filter(q=>q.by!==ME&&!forMe(q)).filter(flt):[];
+  const when=ts=>ts?new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  const card=q=>{const st=helpState(q),U=helpUpds(q),own=q.by===ME,hand=forMe(q)||mgr;
+    return `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-inline-start:4px solid ${st==='done'?'var(--good)':st==='doing'?'var(--warn)':'var(--bad)'}">
+    <div class="sechead" style="margin:0"><b>${q.pri==='u'?'🔴 عاجل · ':''}${esc(q.title)}</b><span class="chip ${HST[st][0]}">${HST[st][1]}</span></div>
+    <span class="muted" style="font-size:.84rem">من <b>${esc(q.byName||personName(q.by))}</b> إلى <b>${esc(q.to?personName(q.to):HELP_DEPTS[q.dept]||'')}</b> · ${when(q.at)}</span>
+    ${q.body?`<div style="white-space:pre-line">${esc(q.body)}</div>`:''}
+    ${U.length?`<div style="display:flex;flex-direction:column;gap:4px;background:var(--accent-soft);border-radius:8px;padding:8px">${U.map(u=>`<div><b>${esc(u.byName||personName(u.by))}</b>${u.status?` <span class="chip ${HST[u.status][0]}">${HST[u.status][1]}</span>`:''} ${esc(u.text||'')} <span class="muted" style="font-size:.78rem">${when(u.at)}</span></div>`).join('')}</div>`:''}
+    ${own||hand?`<div class="actions" style="flex-wrap:wrap;gap:6px"><input id="hr-${esc(q.id)}" placeholder="اكتب ردك…" style="flex:1;min-width:160px">
+      <button type="button" class="sm" data-hup="${esc(q.id)}" data-st="">رد</button>
+      ${hand&&st==='open'?`<button type="button" class="sm" data-hup="${esc(q.id)}" data-st="doing">⏳ استلمته</button>`:''}
+      ${st!=='done'?`<button type="button" class="sm pri" data-hup="${esc(q.id)}" data-st="done">✅ انحل</button>`:own?`<button type="button" class="sm" data-hup="${esc(q.id)}" data-st="open">إعادة فتح</button>`:''}</div>`:''}</div>`};
+  const sec=(t,a,e)=>`<section class="sec"><h3>${t} <span class="chip">${fmt(a.length)}</span></h3>${a.length?a.map(card).join(''):`<p class="muted">${e}</p>`}</section>`;
+  const fb=(v,l)=>`<button type="button" class="sm${f===v?' pri':''}" data-helpf="${v}">${l}</button>`;
+  const people=teamList().filter(p=>p.id!==ME);
+  return `<div class="sechead"><h2>🆘 المساعدة</h2><span class="sub">اطلب مساعدة من قسم أو شخص في الفريق، ويوصله تنبيه فوري</span></div>
+  <section class="sec card" style="gap:10px"><h3 style="margin:0">طلب مساعدة جديد${to?` إلى ${esc(to.name||to.email)}`:''}</h3>
+    <form class="entry" id="fHelp">
+      <div class="fld"><label for="hp-to">إلى</label><select id="hp-to"><optgroup label="قسم">${Object.keys(HELP_DEPTS).map(k=>`<option value="d:${k}"${!to&&k==='admin'?' selected':''}>${esc(HELP_DEPTS[k])}</option>`).join('')}</optgroup>
+        <optgroup label="شخص">${people.map(p=>`<option value="u:${esc(p.id)}"${to&&to.id===p.id?' selected':''}>${esc(p.name||showLogin(p.email)||'')} · ${esc(HELP_DEPTS[memberDept(p)]||'')}</option>`).join('')}</optgroup></select></div>
+      <div class="fld"><label for="hp-t">الموضوع</label><input id="hp-t" required placeholder="مثال: الفرن رقم 2 ما يسخن"></div>
+      <div class="fld"><label for="hp-b">التفاصيل</label><textarea id="hp-b" rows="3"></textarea></div>
+      <div class="fld"><label for="hp-p">الأهمية</label><select id="hp-p"><option value="n">عادي</option><option value="u">🔴 عاجل</option></select></div>
+      <div class="actions"><button class="pri" type="submit">إرسال الطلب</button></div></form></section>
+  <div class="actions">${fb('open','المفتوحة')}${fb('done','المنحلة')}${fb('all','الكل')}${notifBtn()}</div>
+  ${sec('📥 طلبات لك أو لقسمك',toMe,'ما فيه طلبات لك.')}
+  ${sec('📤 طلباتك',mine,'ما أرسلت طلبات.')}
+  ${mgr?sec('👀 باقي طلبات الفريق',others,'ما فيه.'):''}`}
+async function saveHelpForm(){
+  const t=val('hp-t').trim();if(!t){toast('اكتب موضوع الطلب');return}const dst=val('hp-to')||'d:admin';
+  const q={id:'hlp-'+uid(),kind:'req',title:t,body:val('hp-b').trim(),pri:val('hp-p')||'n',dept:dst.startsWith('d:')?dst.slice(2):'',to:dst.startsWith('u:')?dst.slice(2):'',by:ME,byName:personName(ME),at:Date.now()};
+  if(q.to){const p=PROFILES.find(x=>x.id===q.to);q.dept=p?memberDept(p):''}
+  if(await rawPut('help',q)){draft.helpTo='';clear(['hp-t','hp-b']);toast('أُرسل طلبك، ووصلهم تنبيه');render()}}
+async function helpUpdate(id,st){const q=S.help.find(x=>x.id===id);if(!q)return;const el=document.getElementById('hr-'+id),text=el?el.value.trim():'';
+  if(!st&&!text){toast('اكتب الرد أول');return}
+  if(await rawPut('help',{id:'hup-'+uid(),kind:'upd',ref:id,status:st||'',text,by:ME,byName:personName(ME),at:Date.now()})){toast(st==='done'?'تم إغلاق الطلب':'تم');render()}}
+function notifyHelp(x){if(!x||x.by===ME)return;let title='',body='';
+  if(x.kind==='req'&&(forMe(x))){title=(x.pri==='u'?'🔴 طلب مساعدة عاجل':'🆘 طلب مساعدة جديد');body=`${x.byName||personName(x.by)}: ${x.title}`}
+  else if(x.kind==='upd'){const q=S.help.find(r=>r.id===x.ref);if(!q||(q.by!==ME&&!forMe(q)))return;title=x.status==='done'?'✅ انحل طلب المساعدة':x.status==='doing'?'⏳ استلموا طلبك':'💬 رد على طلب المساعدة';body=`${x.byName||personName(x.by)}: ${q.title}${x.text?' · '+x.text:''}`}
+  if(!title)return;toast(title+' · '+body);beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'hlp-'+x.id,data:{url:'./#help'}})).catch(()=>{})}
 let MEDIA_LINK='';
 async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_media_code',{rotate:!!rotate});if(error||!data){toast('تعذر جلب الرابط');return}
   MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
@@ -818,6 +905,7 @@ async function startData(session){
   RT=SB.channel('ziz-live')
     .on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE')applyRow(p.old,true);else applyRow(p.new);
       if(p.eventType==='INSERT'&&p.new&&p.new.col==='changes'&&p.new.data&&p.new.data.kind==='sample')notifySample(p.new.data);
+      if(p.eventType==='INSERT'&&p.new&&p.new.col==='help'&&p.new.data)setTimeout(()=>notifyHelp(p.new.data),300);
       if(p.eventType!=='DELETE'&&p.new&&p.new.col==='samples'&&p.new.data&&p.new.data.source==='daftra')setTimeout(syncDaftraSamples,1500);
       clearTimeout(rtTimer);rtTimer=setTimeout(render,200)})
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},async()=>{await loadProfiles();render()})
@@ -871,7 +959,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,attendance:vAttendance}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,attendance:vAttendance}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
@@ -879,7 +967,7 @@ function render(){
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
-  else{if(ready&&view!=='users'&&view!=='social')h+=dateBar();h+=V()}
+  else{if(ready&&view!=='users'&&view!=='social'&&view!=='team'&&view!=='help')h+=dateBar();h+=V()}
   $('#main').innerHTML=h;
   const WKEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',items:'items',calc:'calc'}[view];
   if(!canWrite||(WKEY&&!canDo(WKEY))) document.querySelectorAll('#main form.entry, #main .wr').forEach(f=>f.classList.add('ro'));
@@ -1695,6 +1783,8 @@ function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||sh
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
   {const own=canDecide(),pc=own?pendingChanges().filter(seesChange).length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}}
+  {const hb=$('#helpBadge');if(hb){const n=myOpenHelp().length;hb.hidden=!n;hb.textContent=n}}
+  {let fl=document.getElementById('helpFab');if(!fl){fl=document.createElement('a');fl.id='helpFab';fl.href='#help';fl.setAttribute('aria-label','المساعدة');fl.style.cssText='position:fixed;bottom:18px;left:18px;z-index:60;background:var(--accent,#7a4b2a);color:#fff;border-radius:999px;padding:12px 16px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(fl)}const n=MYPROFILE&&MYPROFILE.role!=='none'?myOpenHelp().length:0;fl.hidden=!MYPROFILE||MYPROFILE.role==='none'||view==='help';fl.textContent='🆘 مساعدة'+(n?' · '+n:'')}
   {const mb=$('#mktBadge');if(mb){const n=canDecide()?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
   {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
   const pl=$('#permLink');if(pl)pl.hidden=myRole()!=='owner';
@@ -1859,6 +1949,8 @@ document.addEventListener('submit',async e=>{
   if(f==='fVisit'){saveVisit();return}
   if(f==='fTaskLog'){saveTaskLog();return}
   if(f==='fSoc'){saveSocForm();return}
+  if(f==='fTeam'){saveTeamForm();return}
+  if(f==='fHelp'){saveHelpForm();return}
   if(f==='fSite'){const name=val('st-n'),mm=val('st-c').match(/(-?\d{1,3}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/);if(!name||!mm){toast('اكتب اسم الموقع والإحداثيات، أو اضغط "موقعي الحالي"');return}
     const C=attCfg();if(await saveAttCfg({sites:[...C.sites,{name,lat:+mm[1],lng:+mm[2],r:Math.max(30,num(val('st-r'))||150)}]})){clear(['st-n','st-c']);toast('تمت إضافة الموقع')}return}
   if(f==='fShift'){if(await saveAttCfg({start:val('sh-s')||'08:00',end:val('sh-e')||'17:00',grace:Math.max(0,num(val('sh-g')))}))toast('تم حفظ الدوام');return}
@@ -1960,6 +2052,11 @@ document.addEventListener('click',async e=>{
     b.disabled=true;let n=0;for(const c of due){if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))n++}
     toast(`تم كتابة السبب لـ ${n} تعديل`);return}
   if(b.dataset.cf){draft[b.dataset.cf]=b.dataset.v;if(b.dataset.cf==='chgDept')draft.chgUser='';const u=document.getElementById('chgUser');if(u)u.remove();render();return}
+  if(b.dataset.helpto){draft.helpTo=b.dataset.helpto;location.hash='#help';return}
+  if(b.dataset.teamedit){draft.teamEdit=b.dataset.teamedit;render();setTimeout(()=>{const x=document.getElementById('tm-t');x&&x.scrollIntoView({block:'center'})},50);return}
+  if(b.id==='teamCancel'){draft.teamEdit='';render();return}
+  if(b.dataset.helpf){draft.helpF=b.dataset.helpf;render();return}
+  if(b.dataset.hup){helpUpdate(b.dataset.hup,b.dataset.st||'');return}
   if(b.dataset.chgpdf){printChgReport(b.dataset.chgpdf);render();return}
   if(b.dataset.chgseen){try{localStorage.setItem('chgRepSeen',b.dataset.chgseen)}catch(e){}render();return}
   if(b.id==='approveAll'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
