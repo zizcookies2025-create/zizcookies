@@ -435,14 +435,15 @@ function chgReportHTML(d){
       <td>${esc(c.label||'')}</td><td>${esc(chgWho(c)||'—')}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
       <td>${D.length?D.map(r=>`<div>${esc(r.l)}: <s>${esc(r.b)}</s> ← <b>${esc(r.a)}</b></div>`).join(''):c.action==='delete'?'<small>انحذف السجل</small>':''}</td><td>${STL[c.status]||''}</td></tr>`}).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التعديلات والحذف ${esc(d)}</title><style>
-  @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}
+  @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}html,body{width:100%}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:9.5px;margin:0}
+  table{table-layout:fixed;word-wrap:break-word}td,th{overflow-wrap:anywhere}
   h1{font-size:18px;margin:0 0 2px}.sub{color:#666;margin-bottom:10px}.k{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
   table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;text-align:right}th{background:#f1ece4}tr{page-break-inside:avoid}
   .x{color:#b3261e}.e{color:#8a5a00}s{color:#b3261e}small{color:#666}h2{font-size:13px;margin:10px 0 4px}</style></head><body>
   <h1>🍪 زيزكوكيز · تقرير التعديلات والحذف</h1><div class="sub">${esc(dayLabel(d))} · يشمل التطبيق ودفترة · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
   <div class="k"><div>الإجمالي<b>${L.length}</b></div><div>تعديل<b>${E}</b></div><div>حذف<b class="x">${X}</b></div><div>معتمد<b>${st('approved')}</b></div><div>بانتظار الاعتماد<b>${st('pending')}</b></div><div>مرفوض<b>${st('rejected')}</b></div><div>بدون سبب<b class="x">${noWhy}</b></div></div>
   ${L.length?`<h2>حسب المستخدم</h2><table style="width:auto"><tr><th>المستخدم</th><th>تعديل</th><th>حذف</th></tr>${Object.entries(by).sort((a,b)=>(b[1].e+b[1].x)-(a[1].e+a[1].x)).map(([w,v])=>`<tr><td>${esc(w)}</td><td>${v.e}</td><td>${v.x}</td></tr>`).join('')}</table>
-  <h2>التفاصيل</h2><table><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
+  <h2>التفاصيل</h2><table><colgroup><col style="width:4%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:20%"><col style="width:12%"><col style="width:13%"><col style="width:16%"><col style="width:9%"></colgroup><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
   </body></html>`}
 function printChgReport(d){
   const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
