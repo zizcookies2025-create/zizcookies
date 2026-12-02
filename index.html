@@ -186,6 +186,7 @@ body{margin:0;font-size:14px}
     <a href="#marketing" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>التسويق<span class="chip prog" id="mktBadge" hidden></span></a>
     <a href="#team" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/></svg>الفريق</a>
     <a href="#help" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6"/><path d="M12 17.5h.01"/></svg>المساعدة<span class="chip prog" id="helpBadge" hidden></span></a>
+    <a href="#ai" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9.5" cy="13" r="1.2"/><circle cx="14.5" cy="13" r="1.2"/><path d="M2 12v3M22 12v3"/></svg>الفريق الذكي<span class="chip prog" id="aiBadge" hidden></span></a>
     <a href="#social" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>السوشل ميديا</a>
     <a href="#orders">الطلبات اليومية</a>
     <a href="#issues">صرف المواد الأولية</a>
@@ -219,7 +220,7 @@ let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','team','help','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','team','help','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','team','help','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','social','tasks','attendance','items','changes'],viewer:['today','team','help','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','team','help','ai','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','team','help','ai','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','team','help','ai','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes'],viewer:['today','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help'],production:['orders','approve','issues','calc','changes','tasks','attendance','help'],rep:['orders','changes','tasks','samples','attendance','visits','help'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help'};
 let IS_OWNER=false,MYEMAIL='';
@@ -749,6 +750,7 @@ function vHelp(){
     <span class="muted" style="font-size:.84rem">من <b>${esc(q.byName||personName(q.by))}</b> إلى <b>${esc(q.to?personName(q.to):HELP_DEPTS[q.dept]||'')}</b> · ${when(q.at)}</span>
     ${q.body?`<div style="white-space:pre-line">${esc(q.body)}</div>`:''}
     ${U.length?`<div style="display:flex;flex-direction:column;gap:4px;background:var(--accent-soft);border-radius:8px;padding:8px">${U.map(u=>`<div><b>${esc(u.byName||personName(u.by))}</b>${u.status?` <span class="chip ${HST[u.status][0]}">${HST[u.status][1]}</span>`:''} ${esc(u.text||'')} <span class="muted" style="font-size:.78rem">${when(u.at)}</span></div>`).join('')}</div>`:''}
+    ${aiBlock(q)}
     ${own||hand?`<div class="actions" style="flex-wrap:wrap;gap:6px"><input id="hr-${esc(q.id)}" placeholder="اكتب ردك…" style="flex:1;min-width:160px">
       <button type="button" class="sm" data-hup="${esc(q.id)}" data-st="">رد</button>
       ${hand&&st==='open'?`<button type="button" class="sm" data-hup="${esc(q.id)}" data-st="doing">⏳ استلمته</button>`:''}
@@ -773,16 +775,86 @@ async function saveHelpForm(){
   const t=val('hp-t').trim();if(!t){toast('اكتب موضوع الطلب');return}const dst=val('hp-to')||'d:admin';
   const q={id:'hlp-'+uid(),kind:'req',title:t,body:val('hp-b').trim(),pri:val('hp-p')||'n',dept:dst.startsWith('d:')?dst.slice(2):'',to:dst.startsWith('u:')?dst.slice(2):'',by:ME,byName:personName(ME),at:Date.now()};
   if(q.to){const p=PROFILES.find(x=>x.id===q.to);q.dept=p?memberDept(p):''}
-  if(await rawPut('help',q)){draft.helpTo='';clear(['hp-t','hp-b']);toast('أُرسل طلبك، ووصلهم تنبيه');render()}}
+  if(await rawPut('help',q)){draft.helpTo='';clear(['hp-t','hp-b']);toast('أُرسل طلبك، ووصلهم تنبيه');render();aiSolve(q.id,true)}}
 async function helpUpdate(id,st){const q=S.help.find(x=>x.id===id);if(!q)return;const el=document.getElementById('hr-'+id),text=el?el.value.trim():'';
   if(!st&&!text){toast('اكتب الرد أول');return}
   if(await rawPut('help',{id:'hup-'+uid(),kind:'upd',ref:id,status:st||'',text,by:ME,byName:personName(ME),at:Date.now()})){toast(st==='done'?'تم إغلاق الطلب':'تم');render()}}
 function notifyHelp(x){if(!x||x.by===ME)return;let title='',body='';
   if(x.kind==='req'&&(forMe(x))){title=(x.pri==='u'?'🔴 طلب مساعدة عاجل':'🆘 طلب مساعدة جديد');body=`${x.byName||personName(x.by)}: ${x.title}`}
   else if(x.kind==='upd'){const q=S.help.find(r=>r.id===x.ref);if(!q||(q.by!==ME&&!forMe(q)))return;title=x.status==='done'?'✅ انحل طلب المساعدة':x.status==='doing'?'⏳ استلموا طلبك':'💬 رد على طلب المساعدة';body=`${x.byName||personName(x.by)}: ${q.title}${x.text?' · '+x.text:''}`}
+  else if(x.kind==='ai'&&canDecide()){const q=S.help.find(r=>r.id===x.ref);title='🤖 مقترح حل بانتظار اعتمادك';body=q?q.title:''}
+  else if(x.kind==='sug'&&canDecide()){title='💡 مقترحات جديدة من الفريق الذكي';body=HELP_DEPTS[x.dept]||''}
+  else if(x.kind==='aiok'&&x.ok){const a=S.help.find(r=>r.id===x.ref),q=a&&S.help.find(r=>r.id===a.ref);if(q&&(q.by===ME||forMe(q))){title='✅ وصلك حل معتمد لطلبك';body=q.title}}
   if(!title)return;toast(title+' · '+body);beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
   if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
     navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'hlp-'+x.id,data:{url:'./#help'}})).catch(()=>{})}
+/* ---------- the AI team: one specialist per department; it proposes, the general manager approves ---------- */
+const AI_ERR={no_key:'الفريق الذكي يحتاج مفتاح Claude API. المالك يضيفه في Supabase ← Edge Functions ← Secrets باسم ANTHROPIC_API_KEY',cap:'وصلت الحد اليومي لأسئلة الفريق الذكي. جرّب بكرة',role:'حسابك ما له صلاحية بعد'};
+const aiErr=d=>AI_ERR[(d&&d.error)||'']||'تعذّر الوصول للفريق الذكي الحين، جرّب بعد شوي';
+const mdLite=s=>esc(s||'').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>');
+const aiDecision=a=>S.help.filter(x=>x.kind==='aiok'&&x.ref===a.id).sort((x,y)=>(y.at||0)-(x.at||0))[0]||null;
+const aiState=a=>{const d=aiDecision(a);return d?(d.ok?'approved':'rejected'):'pending'};
+const aiText=a=>{const d=aiDecision(a);return d&&d.ok&&d.text?d.text:a.text};
+const aiFor=q=>S.help.filter(x=>x.kind==='ai'&&x.ref===q.id).sort((a,b)=>(b.at||0)-(a.at||0));
+const pendingAI=()=>S.help.filter(x=>(x.kind==='ai'||x.kind==='sug')&&aiState(x)==='pending');
+let aiBusy={};
+async function aiSolve(reqId,quiet){if(aiBusy[reqId])return;aiBusy[reqId]=1;if(!quiet)toast('🤖 الفريق الذكي يجهّز مقترح حل…');
+  try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'solve',reqId}});if(error||!data||!data.ok){if(!quiet||(data&&data.error==='no_key'&&canDecide()))toast(aiErr(data));return}if(!quiet)toast('🤖 وصل مقترح الحل، بانتظار اعتماد الإدارة')}
+  catch(e){if(!quiet)toast(aiErr())}finally{delete aiBusy[reqId];render()}}
+async function aiDecide(id,ok){const a=S.help.find(x=>x.id===id);if(!a)return;const el=document.getElementById('aie-'+id),text=el?el.value.trim():a.text;
+  if(await rawPut('help',{id:'aok-'+uid(),kind:'aiok',ref:id,ok:!!ok,text:ok?text:'',by:ME,byName:personName(ME),at:Date.now()}))toast(ok?'✅ اعتمدت المقترح ووصل للموظف':'تم رفض المقترح')}
+/* the AI block inside a help request card */
+function aiBlock(q){const mgr=canDecide(),L=aiFor(q),a=L[0];
+  if(!a)return mgr?`<div><button type="button" class="sm" data-aisolve="${esc(q.id)}">${aiBusy[q.id]?'⏳ يجهّز…':'🤖 اطلب مقترح حل من الفريق الذكي'}</button></div>`:'';
+  const st=aiState(a);
+  if(st==='approved')return `<div style="border:1px solid var(--good);border-radius:8px;padding:8px;white-space:pre-line"><b>🤖 الحل المعتمد من الإدارة:</b>\n${mdLite(aiText(a))}</div>`;
+  if(!mgr)return st==='pending'?'<span class="chip prog">🤖 الفريق الذكي جهّز مقترح حل، بانتظار اعتماد الإدارة</span>':'';
+  if(st==='rejected')return `<div class="muted" style="font-size:.85rem">🤖 رفضت مقترح الفريق الذكي. <button type="button" class="sm" data-aisolve="${esc(q.id)}">مقترح جديد</button></div>`;
+  return `<div style="border:2px dashed var(--warn);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px"><b>🤖 مقترح حل من الفريق الذكي · بانتظار اعتمادك</b>
+    <span class="muted" style="font-size:.8rem">عدّل النص إذا تبي، وبعد الاعتماد يوصل للموظف</span>
+    <textarea id="aie-${esc(a.id)}" rows="8" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)">${esc(a.text)}</textarea>
+    <div class="actions"><button type="button" class="sm pri" data-aiok="${esc(a.id)}" data-ok="1">✓ اعتماد وإرسال للموظف</button><button type="button" class="sm" data-aiok="${esc(a.id)}" data-ok="0">✕ رفض</button><button type="button" class="sm ghost" data-aisolve="${esc(q.id)}">🔄 مقترح ثاني</button></div></div>`}
+/* chats stay on this device, per department */
+const AI_DEPT_OF=()=>{const p=MYPROFILE;return p?(memberDept(p)||'admin'):'admin'};
+let AICHAT={};try{AICHAT=JSON.parse(localStorage.getItem('aiChat')||'{}')||{}}catch(e){AICHAT={}}
+const saveChat=()=>{try{localStorage.setItem('aiChat',JSON.stringify(AICHAT))}catch(e){}};
+/* a short summary of the department's recent numbers, for suggestions */
+function aiContext(dept){const d14=isoLocal(Date.now()-14*864e5),lines=[`القسم: ${HELP_DEPTS[dept]||dept}`,`التاريخ: ${todayISO()}`];
+  const T=taskTpls().filter(t=>t.dept===dept&&!t.inactive);if(T.length){const M=S.tasks.filter(x=>x.kind==='mark'&&x.date>=d14&&T.some(t=>t.id===x.ref));
+    const c=k=>M.filter(m=>m.state===k).length;lines.push(`مهام القسم: ${T.length} مهمة. آخر 14 يوم: تم ${c('done')}، جزئي ${c('part')}، لم يتم ${c('no')}`);
+    const miss={};M.filter(m=>m.state==='no'||m.state==='part').forEach(m=>{const t=T.find(x=>x.id===m.ref);if(t)miss[t.title]=(miss[t.title]||0)+1});
+    const mm=Object.entries(miss).sort((a,b)=>b[1]-a[1]).slice(0,5);if(mm.length)lines.push('أكثر مهام ما تكتمل: '+mm.map(([t,n])=>`${t} (${n})`).join('، '))}
+  const H=helpReqs().filter(q=>q.dept===dept&&(q.at||0)>=Date.now()-30*864e5);if(H.length)lines.push(`طلبات المساعدة آخر 30 يوم (${H.length}): `+H.slice(0,10).map(q=>q.title).join('، '));
+  if(['sales','acc','admin','prod'].includes(dept)){const m=todayISO().slice(0,7),s=S.sales.filter(x=>String(x.date||'').startsWith(m)),r=S.returns.filter(x=>String(x.date||'').startsWith(m));
+    const sv=s.reduce((a,x)=>a+gval(x),0),rv=r.reduce((a,x)=>a+gval(x),0);lines.push(`مبيعات الشهر الحالي: ${Math.round(sv)} ريال، مرتجعات: ${Math.round(rv)} ريال (${sv?Math.round(rv/sv*100):0}%)`);
+    const byP={};r.forEach(x=>{const n=pName(x.productId);byP[n]=(byP[n]||0)+num(x.qty)});const top=Object.entries(byP).sort((a,b)=>b[1]-a[1]).slice(0,5);if(top.length)lines.push('أكثر الأصناف رجوعًا: '+top.map(([n,q])=>`${n} (${Math.round(q)})`).join('، '))}
+  const C=S.changes.filter(c=>isReq(c)&&c.status==='pending');if(dept==='admin'||dept==='acc')lines.push(`تعديلات وحذف بانتظار الاعتماد: ${C.length}`);
+  return lines.join('\n')}
+function vAI(){const mgr=canDecide(),dept=draft.aiDept||AI_DEPT_OF(),chat=AICHAT[dept]||[];
+  const chips=Object.keys(HELP_DEPTS).map(k=>`<button type="button" class="sm${k===dept?' pri':''}" data-aidept="${k}">${esc(HELP_DEPTS[k])}</button>`).join('');
+  const SG=S.help.filter(x=>x.kind==='sug'&&x.dept===dept).sort((a,b)=>(b.at||0)-(a.at||0));
+  const sug=a=>{const st=aiState(a);if(!mgr&&st!=='approved')return '';
+    return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${st==='approved'?'var(--good)':st==='rejected'?'var(--bad)':'var(--warn)'}">
+      <div class="sechead" style="margin:0"><b>💡 مقترحات ${esc(HELP_DEPTS[a.dept]||'')}</b><span class="chip ${st==='approved'?'done':st==='rejected'?'low':'prog'}">${st==='approved'?'✅ معتمد':st==='rejected'?'مرفوض':'⏳ بانتظار اعتمادك'}</span></div>
+      <span class="muted" style="font-size:.8rem">طلبها ${esc(a.reqByName||'')} · ${new Date(a.at).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>
+      ${mgr&&st==='pending'?`<textarea id="aie-${esc(a.id)}" rows="10" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)">${esc(a.text)}</textarea><div class="actions"><button type="button" class="sm pri" data-aiok="${esc(a.id)}" data-ok="1">✓ اعتماد للقسم</button><button type="button" class="sm" data-aiok="${esc(a.id)}" data-ok="0">✕ رفض</button></div>`
+        :`<div style="white-space:pre-line">${mdLite(aiText(a))}</div>`}</div>`};
+  return `<div class="sechead"><h2>🤖 الفريق الذكي</h2><span class="sub">مساعد متخصص لكل قسم: يعلّمك، يحل المشاكل، ويقترح تحسينات. حلوله ومقترحاته تمر على اعتماد الإدارة</span></div>
+  <div class="actions" style="flex-wrap:wrap">${chips}</div>
+  <section class="sec card" style="gap:10px"><div class="sechead" style="margin:0"><h3>💬 اسأل مساعد ${esc(HELP_DEPTS[dept])}</h3>${chat.length?'<button type="button" class="sm ghost" id="aiClear">محادثة جديدة</button>':''}</div>
+    <div id="aiLog" style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto">${chat.length?chat.map(m=>`<div style="align-self:${m.role==='user'?'flex-start':'flex-end'};max-width:88%;background:${m.role==='user'?'var(--accent-soft)':'color-mix(in srgb,var(--good) 12%,transparent)'};border-radius:10px;padding:8px 10px;white-space:pre-line">${m.role==='user'?'':'<b>🤖 </b>'}${mdLite(m.content)}</div>`).join(''):'<p class="muted">اسأل أي شيء عن شغل القسم. مثال: "كيف أسجّل مرتجع في دفترة؟" أو "وش أسوي إذا العجينة طلعت لينة؟"</p>'}${aiBusy.chat?'<span class="muted">⏳ يكتب…</span>':''}</div>
+    <form class="entry" id="fAI"><div class="fld" style="flex:1"><label for="ai-in">سؤالك</label><textarea id="ai-in" rows="2"></textarea></div><div class="actions"><button class="pri" type="submit"${aiBusy.chat?' disabled':''}>إرسال</button></div></form></section>
+  <section class="sec"><div class="sechead"><h3>💡 مقترحات تحسين لقسم ${esc(HELP_DEPTS[dept])}</h3><button type="button" class="sm pri" id="aiSuggest"${aiBusy.sug?' disabled':''}>${aiBusy.sug?'⏳ يجهّز…':'اطلب مقترحات من بيانات القسم'}</button></div>
+    ${SG.map(sug).join('')||'<p class="muted">ما فيه مقترحات بعد.</p>'}</section>
+  <p class="muted" style="font-size:.82rem">الفريق الذكي يقترح ويعلّم فقط، وما يغيّر أي بيانات في التطبيق أو دفترة.</p>`}
+async function aiAsk(){const dept=draft.aiDept||AI_DEPT_OF(),t=val('ai-in').trim();if(!t||aiBusy.chat)return;
+  const chat=AICHAT[dept]=(AICHAT[dept]||[]).concat({role:'user',content:t}).slice(-20);saveChat();clear(['ai-in']);aiBusy.chat=1;render();
+  try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'ask',dept,messages:chat}});
+    if(error||!data||!data.ok){toast(aiErr(data));chat.pop();saveChat()}else{chat.push({role:'assistant',content:data.text});saveChat()}}
+  catch(e){toast(aiErr());chat.pop();saveChat()}finally{delete aiBusy.chat;render();setTimeout(()=>{const l=document.getElementById('aiLog');if(l)l.scrollTop=l.scrollHeight},50)}}
+async function aiSuggest(){const dept=draft.aiDept||AI_DEPT_OF();if(aiBusy.sug)return;aiBusy.sug=1;render();toast('🤖 الفريق الذكي يحلل بيانات القسم…');
+  try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'suggest',dept,context:aiContext(dept)}});if(error||!data||!data.ok)toast(aiErr(data));else toast('💡 وصلت المقترحات، بانتظار اعتماد الإدارة')}
+  catch(e){toast(aiErr())}finally{delete aiBusy.sug;render()}}
 let MEDIA_LINK='';
 async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_media_code',{rotate:!!rotate});if(error||!data){toast('تعذر جلب الرابط');return}
   MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
@@ -982,7 +1054,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,attendance:vAttendance}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
@@ -990,7 +1062,7 @@ function render(){
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
-  else{if(ready&&view!=='users'&&view!=='social'&&view!=='team'&&view!=='help')h+=dateBar();h+=V()}
+  else{if(ready&&view!=='users'&&view!=='social'&&view!=='team'&&view!=='help'&&view!=='ai')h+=dateBar();h+=V()}
   $('#main').innerHTML=h;
   const WKEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',items:'items',calc:'calc'}[view];
   if(!canWrite||(WKEY&&!canDo(WKEY))) document.querySelectorAll('#main form.entry, #main .wr').forEach(f=>f.classList.add('ro'));
@@ -1806,7 +1878,7 @@ function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||sh
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
   {const own=canDecide(),pc=own?pendingChanges().filter(seesChange).length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}}
-  {const hb=$('#helpBadge');if(hb){const n=myOpenHelp().length;hb.hidden=!n;hb.textContent=n}}
+  {const hb=$('#helpBadge');if(hb){const n=myOpenHelp().length+(canDecide()?pendingAI().filter(x=>x.kind==='ai').length:0);hb.hidden=!n;hb.textContent=n}const ab=$('#aiBadge');if(ab){const n=canDecide()?pendingAI().filter(x=>x.kind==='sug').length:0;ab.hidden=!n;ab.textContent=n}}
   {let fl=document.getElementById('helpFab');if(!fl){fl=document.createElement('a');fl.id='helpFab';fl.href='#help';fl.setAttribute('aria-label','المساعدة');fl.style.cssText='position:fixed;bottom:18px;left:18px;z-index:60;background:var(--accent,#7a4b2a);color:#fff;border-radius:999px;padding:12px 16px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(fl)}const n=MYPROFILE&&MYPROFILE.role!=='none'?myOpenHelp().length:0;fl.hidden=!MYPROFILE||MYPROFILE.role==='none'||view==='help';fl.textContent='🆘 مساعدة'+(n?' · '+n:'')}
   {const mb=$('#mktBadge');if(mb){const n=canDecide()?S.changes.filter(c=>c.kind==='publish'&&c.status==='pending').length:0;mb.hidden=!n;mb.textContent=n}}
   {const tb=$('#taskBadge');if(tb){const t=todayISO(),open=MYPROFILE&&canDo('tasks')?tasksOn(t).filter(x=>seesTask(x)&&!(taskState(x,t)&&taskState(x,t).state==='done')).length:0;tb.hidden=!open;tb.textContent=open}}
@@ -1974,6 +2046,7 @@ document.addEventListener('submit',async e=>{
   if(f==='fSoc'){saveSocForm();return}
   if(f==='fTeam'){saveTeamForm();return}
   if(f==='fHelp'){saveHelpForm();return}
+  if(f==='fAI'){aiAsk();return}
   if(f==='fSite'){const name=val('st-n'),mm=val('st-c').match(/(-?\d{1,3}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/);if(!name||!mm){toast('اكتب اسم الموقع والإحداثيات، أو اضغط "موقعي الحالي"');return}
     const C=attCfg();if(await saveAttCfg({sites:[...C.sites,{name,lat:+mm[1],lng:+mm[2],r:Math.max(30,num(val('st-r'))||150)}]})){clear(['st-n','st-c']);toast('تمت إضافة الموقع')}return}
   if(f==='fShift'){if(await saveAttCfg({start:val('sh-s')||'08:00',end:val('sh-e')||'17:00',grace:Math.max(0,num(val('sh-g')))}))toast('تم حفظ الدوام');return}
@@ -2075,6 +2148,11 @@ document.addEventListener('click',async e=>{
     b.disabled=true;let n=0;for(const c of due){if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))n++}
     toast(`تم كتابة السبب لـ ${n} تعديل`);return}
   if(b.dataset.cf){draft[b.dataset.cf]=b.dataset.v;if(b.dataset.cf==='chgDept')draft.chgUser='';const u=document.getElementById('chgUser');if(u)u.remove();render();return}
+  if(b.dataset.aidept){draft.aiDept=b.dataset.aidept;render();return}
+  if(b.id==='aiClear'){delete AICHAT[draft.aiDept||AI_DEPT_OF()];saveChat();render();return}
+  if(b.id==='aiSuggest'){aiSuggest();return}
+  if(b.dataset.aisolve){aiSolve(b.dataset.aisolve);render();return}
+  if(b.dataset.aiok){aiDecide(b.dataset.aiok,b.dataset.ok==='1');return}
   if(b.dataset.helpto){draft.helpTo=b.dataset.helpto;location.hash='#help';return}
   if(b.dataset.teamedit){draft.teamEdit=b.dataset.teamedit;render();setTimeout(()=>{const x=document.getElementById('tm-t');x&&x.scrollIntoView({block:'center'})},50);return}
   if(b.id==='teamCancel'){draft.teamEdit='';render();return}
