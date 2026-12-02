@@ -432,7 +432,7 @@ function chgReportHTML(d){
   const rows=L.map((c,i)=>{const R=c.source==='daftra'?reasonFor(c):null,why=R?R.reason:c.reason;
     const D=c.action==='delete'?[]:diffRows(c.before,c.after).slice(0,6);
     return `<tr><td>${i+1}</td><td>${esc(chgTime(c))}</td><td class="${c.action==='delete'?'x':'e'}">${c.action==='delete'?'حذف':'تعديل'}</td><td>${esc(COL_LABEL[c.col]||c.col||'')}<br><small>${c.source==='daftra'?'دفترة':'التطبيق'}${c.dept?' · '+esc(c.dept):''}</small></td>
-      <td>${esc(c.label||'')}</td><td>${esc(chgWho(c)||'—')}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
+      <td>${esc(c.label||'')}</td><td>${esc(chgWho(c)||'—')}${c.sysBy?'<br><small>من حسابه · سجّلتها دفترة كأونلاين</small>':''}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
       <td>${D.length?D.map(r=>`<div>${esc(r.l)}: <s>${esc(r.b)}</s> ← <b>${esc(r.a)}</b></div>`).join(''):c.action==='delete'?'<small>انحذف السجل</small>':''}</td><td>${STL[c.status]||''}</td></tr>`}).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التعديلات والحذف ${esc(d)}</title><style>
   @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}html,body{width:100%}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:9.5px;margin:0}
@@ -450,6 +450,17 @@ function printChgReport(d){
   const w=f.contentWindow;w.document.open();w.document.write(chgReportHTML(d));w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400);
   try{localStorage.setItem('chgRepSeen',d)}catch(e){}}
+/* Daftra logs some actions (deleting an invoice's payments) as "system (online)"; name the employee whose account the invoice is in */
+let sysFixing=false;
+async function fixSysOwners(){
+  if(sysFixing||!canDecide()||!SB||!SB.functions)return;
+  const L=S.changes.filter(c=>c.source==='daftra'&&String(c.editor??c.rep)==='-2'&&/^\d+$/.test(String(c.ref||''))&&/الفاتورة/.test(c.label||'')&&!c.ownerFixed);
+  if(!L.length)return;sysFixing=true;
+  try{const {data,error}=await SB.functions.invoke('daftra-owner',{body:{ids:[...new Set(L.map(c=>String(c.ref)))]}});if(error||!data||!data.ok)return;
+    const users=(S.meta.find(x=>x.id==='users')||{}).users||{};
+    for(const c of L){const o=data.owners[String(c.ref)];if(!o)continue;const nm=users[o.staff]||('مستخدم '+o.staff);
+      await rawPut('changes',{...c,rep:o.staff,byName:nm,sysBy:'النظام (أونلاين)',invNo:o.no,label:`${c.actLabel||'حذف مدفوعات الفاتورة'} رقم ${o.no}${o.client?' · '+o.client:''}`,ownerFixed:true})}
+  }catch(e){}finally{sysFixing=false}}
 /* once a day the managers get yesterday's report: a phone notification and a banner until they open or dismiss it */
 function chgReportAlert(){
   if(!canDecide())return;const y=yesterdayISO(),L=repChanges(y);if(!L.length)return;
@@ -913,7 +924,8 @@ async function startData(session){
     .subscribe();
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
-  chgReportAlert();clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();render()},30*60e3);
+  setTimeout(fixSysOwners,2500);
+  chgReportAlert();clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
