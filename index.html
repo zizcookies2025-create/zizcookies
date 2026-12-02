@@ -415,6 +415,51 @@ async function addReason(id){const c=byId('changes',id);if(!c)return;
 async function syncDaftra(b){b.disabled=true;const t0=b.textContent;b.textContent='جارٍ السحب من دفترة…';
   try{const {data,error}=await SB.functions.invoke('daftra-sync');if(error||!data||!data.ok)throw error||new Error((data&&data.error)||'');await loadAll();render();toast(`تم التحديث من دفترة${data.changes?` · ${data.changes} تعديل جديد بانتظار الاعتماد`:''}`)}
   catch(e){toast('تعذر السحب من دفترة الآن')}finally{if(b.isConnected){b.disabled=false;b.textContent=t0}}}
+/* ---------- daily report of every edit and deletion (app and Daftra), printable / saved as PDF ---------- */
+const isoLocal=ts=>{const d=new Date(ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const chgDay=c=>/^\d{4}-\d{2}-\d{2}/.test(String(c.when||''))?String(c.when).slice(0,10):c.at?isoLocal(c.at):'';
+const chgTime=c=>/^\d{4}-\d{2}-\d{2}.\d{2}:\d{2}/.test(String(c.when||''))?String(c.when).slice(11,16):c.at?new Date(c.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+const chgWho=c=>c.byName||(c.source==='daftra'?userName(c.rep):personName(c.by));
+const repChanges=d=>S.changes.filter(c=>isReq(c)&&c.kind!=='sample'&&c.kind!=='publish'&&(c.action==='edit'||c.action==='delete')&&chgDay(c)===d).sort((a,b)=>chgTime(a).localeCompare(chgTime(b)));
+const yesterdayISO=()=>isoLocal(Date.now()-864e5);
+function chgReportHTML(d){
+  const L=repChanges(d),E=L.filter(c=>c.action==='edit').length,X=L.length-E;
+  const st=k=>L.filter(c=>c.status===k).length,noWhy=L.filter(c=>!String(c.reason||'').trim()&&!(c.source==='daftra'&&reasonFor(c))).length;
+  const by={};L.forEach(c=>{const w=chgWho(c)||'—';by[w]=by[w]||{e:0,x:0};by[w][c.action==='edit'?'e':'x']++});
+  const STL={pending:'بانتظار الاعتماد',approved:'معتمد',rejected:'مرفوض'};
+  const rows=L.map((c,i)=>{const R=c.source==='daftra'?reasonFor(c):null,why=R?R.reason:c.reason;
+    const D=c.action==='delete'?[]:diffRows(c.before,c.after).slice(0,6);
+    return `<tr><td>${i+1}</td><td>${esc(chgTime(c))}</td><td class="${c.action==='delete'?'x':'e'}">${c.action==='delete'?'حذف':'تعديل'}</td><td>${esc(COL_LABEL[c.col]||c.col||'')}<br><small>${c.source==='daftra'?'دفترة':'التطبيق'}${c.dept?' · '+esc(c.dept):''}</small></td>
+      <td>${esc(c.label||'')}</td><td>${esc(chgWho(c)||'—')}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
+      <td>${D.length?D.map(r=>`<div>${esc(r.l)}: <s>${esc(r.b)}</s> ← <b>${esc(r.a)}</b></div>`).join(''):c.action==='delete'?'<small>انحذف السجل</small>':''}</td><td>${STL[c.status]||''}</td></tr>`}).join('');
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التعديلات والحذف ${esc(d)}</title><style>
+  @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}
+  h1{font-size:18px;margin:0 0 2px}.sub{color:#666;margin-bottom:10px}.k{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
+  table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;text-align:right}th{background:#f1ece4}tr{page-break-inside:avoid}
+  .x{color:#b3261e}.e{color:#8a5a00}s{color:#b3261e}small{color:#666}h2{font-size:13px;margin:10px 0 4px}</style></head><body>
+  <h1>🍪 زيزكوكيز · تقرير التعديلات والحذف</h1><div class="sub">${esc(dayLabel(d))} · يشمل التطبيق ودفترة · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
+  <div class="k"><div>الإجمالي<b>${L.length}</b></div><div>تعديل<b>${E}</b></div><div>حذف<b class="x">${X}</b></div><div>معتمد<b>${st('approved')}</b></div><div>بانتظار الاعتماد<b>${st('pending')}</b></div><div>مرفوض<b>${st('rejected')}</b></div><div>بدون سبب<b class="x">${noWhy}</b></div></div>
+  ${L.length?`<h2>حسب المستخدم</h2><table style="width:auto"><tr><th>المستخدم</th><th>تعديل</th><th>حذف</th></tr>${Object.entries(by).sort((a,b)=>(b[1].e+b[1].x)-(a[1].e+a[1].x)).map(([w,v])=>`<tr><td>${esc(w)}</td><td>${v.e}</td><td>${v.x}</td></tr>`).join('')}</table>
+  <h2>التفاصيل</h2><table><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
+  </body></html>`}
+function printChgReport(d){
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
+  const w=f.contentWindow;w.document.open();w.document.write(chgReportHTML(d));w.document.close();
+  setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400);
+  try{localStorage.setItem('chgRepSeen',d)}catch(e){}}
+/* once a day the managers get yesterday's report: a phone notification and a banner until they open or dismiss it */
+function chgReportAlert(){
+  if(!canDecide())return;const y=yesterdayISO(),L=repChanges(y);if(!L.length)return;
+  let last='';try{last=localStorage.getItem('chgRepNotified')||''}catch(e){}if(last===y)return;
+  try{localStorage.setItem('chgRepNotified',y)}catch(e){}
+  const E=L.filter(c=>c.action==='edit').length,title='📄 تقرير التعديلات والحذف لأمس جاهز',body=`${fmt(E)} تعديل · ${fmt(L.length-E)} حذف. افتحه وحمّله PDF`;
+  toast(title);
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'chgrep-'+y,data:{url:'./#changes'}})).catch(()=>{})}
+function chgReportBanner(){
+  if(!canDecide())return '';const y=yesterdayISO(),L=repChanges(y);let seen='';try{seen=localStorage.getItem('chgRepSeen')||''}catch(e){}
+  if(!L.length||seen>=y)return '';const E=L.filter(c=>c.action==='edit').length;
+  return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--accent)">📄 تقرير التعديلات والحذف لأمس جاهز: ${fmt(E)} تعديل · ${fmt(L.length-E)} حذف${notifBtn()}<span class="actions"><button type="button" class="sm pri" data-chgpdf="${y}">تحميل PDF</button><button type="button" class="sm" data-chgseen="${y}">تم</button></span></div>`}
 function vChanges(){
   const owner=canDecide(),mine=seesChange,all=S.changes.filter(c=>isReq(c)&&mine(c)).sort((a,b)=>(b.at||0)-(a.at||0));
   const sync=S.meta.find(x=>x.id==='daftra-sync');
@@ -453,6 +498,7 @@ function vChanges(){
   return `${due.length?`<div class="note" style="font-weight:700;font-size:1rem;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج سببه${owner?'':'. ما يعتمده المدير العام إلا بعد السبب'}. اكتبه تحت كل واحد، أو سبب واحد للكل.</span>${due.length>1?`<button type="button" class="sm pri" id="bulkReason">سبب واحد لكل الـ ${fmt(due.length)}</button>`:''}</div>`:''}
   <div class="sechead"><h2>اعتماد التعديلات</h2><span class="sub">${owner?'أي تعديل أو حذف، في التطبيق أو في دفترة، يحتاج سبب واعتمادك':'تعديلاتك وحذفك، في التطبيق أو في دفترة، يحتاج سبب واعتماد المدير العام'}</span></div>
   <div class="card actions" style="justify-content:space-between"><span class="muted" style="font-size:.88rem">🔄 بيانات دفترة تتحدّث تلقائيًا كل 10 دقائق${sync&&sync.lastRun?` · آخر تحديث ${when(sync.lastRun)}`:' · لم يتم أول تحديث بعد'}</span>${owner?`<button type="button" class="sm pri" id="syncDaftra">تحديث من دفترة الآن</button>`:''}</div>
+  ${owner?(()=>{const L=repChanges(day),E=L.filter(c=>c.action==='edit').length;return `<div class="card actions" style="justify-content:space-between;border-inline-start:4px solid var(--accent)"><span>📄 <b>التقرير اليومي · ${esc(dayLabel(day))}</b> · ${fmt(E)} تعديل · ${fmt(L.length-E)} حذف <span class="muted" style="font-size:.85rem">(غيّر اليوم من شريط التاريخ فوق)</span></span><button type="button" class="sm pri" data-chgpdf="${esc(day)}">تحميل التقرير PDF</button></div>`})():''}
   <div class="kpis"><div class="kpi" style="--c:var(--warn)"><span class="lb">بانتظار الاعتماد</span><span class="v">${fmt(pend.length)}</span></div>
     <div class="kpi" style="--c:var(--good)"><span class="lb">معتمد</span><span class="v">${fmt(list.filter(c=>c.status==='approved').length)}</span></div>
     <div class="kpi" style="--c:var(--bad)"><span class="lb">مرفوض</span><span class="v">${fmt(list.filter(c=>c.status==='rejected').length)}</span></div></div>
@@ -778,6 +824,7 @@ async function startData(session){
     .subscribe();
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
+  chgReportAlert();clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -828,6 +875,7 @@ function render(){
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
+  if(ready)h+=chgReportBanner();
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
@@ -1912,6 +1960,8 @@ document.addEventListener('click',async e=>{
     b.disabled=true;let n=0;for(const c of due){if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))n++}
     toast(`تم كتابة السبب لـ ${n} تعديل`);return}
   if(b.dataset.cf){draft[b.dataset.cf]=b.dataset.v;if(b.dataset.cf==='chgDept')draft.chgUser='';const u=document.getElementById('chgUser');if(u)u.remove();render();return}
+  if(b.dataset.chgpdf){printChgReport(b.dataset.chgpdf);render();return}
+  if(b.dataset.chgseen){try{localStorage.setItem('chgRepSeen',b.dataset.chgseen)}catch(e){}render();return}
   if(b.id==='approveAll'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>{const c=byId('changes',id)||{};return c.source==='daftra'&&!needsReason(c)});let n=0;
     for(const id of ids){const c=byId('changes',id);if(!c||c.status!=='pending')continue;const {error}=await SB.from('docs').update({data:{...c,_by:undefined,status:'approved',decidedBy:ME,decidedAt:Date.now(),updatedAt:Date.now()}}).eq('col','changes').eq('id',id);if(!error)n++}
