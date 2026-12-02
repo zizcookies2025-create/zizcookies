@@ -432,7 +432,7 @@ function chgReportHTML(d){
   const rows=L.map((c,i)=>{const R=c.source==='daftra'?reasonFor(c):null,why=R?R.reason:c.reason;
     const D=c.action==='delete'?[]:diffRows(c.before,c.after).slice(0,6);
     return `<tr><td>${i+1}</td><td>${esc(chgTime(c))}</td><td class="${c.action==='delete'?'x':'e'}">${c.action==='delete'?'حذف':'تعديل'}</td><td>${esc(COL_LABEL[c.col]||c.col||'')}<br><small>${c.source==='daftra'?'دفترة':'التطبيق'}${c.dept?' · '+esc(c.dept):''}</small></td>
-      <td>${esc(c.label||'')}</td><td>${esc(chgWho(c)||'—')}${c.sysBy?'<br><small>من حسابه · سجّلتها دفترة كأونلاين</small>':''}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
+      <td>${esc(c.label||'')}</td><td>${esc(chgClient(c)||'—')}</td><td>${esc(chgWho(c)||'—')}${c.sysBy?'<br><small>من حسابه · سجّلتها دفترة كأونلاين</small>':''}</td><td>${why?esc(why):'<b class="x">بدون سبب</b>'}</td>
       <td>${D.length?D.map(r=>`<div>${esc(r.l)}: <s>${esc(r.b)}</s> ← <b>${esc(r.a)}</b></div>`).join(''):c.action==='delete'?'<small>انحذف السجل</small>':''}</td><td>${STL[c.status]||''}</td></tr>`}).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التعديلات والحذف ${esc(d)}</title><style>
   @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}html,body{width:100%}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:9.5px;margin:0}
@@ -443,7 +443,7 @@ function chgReportHTML(d){
   <h1>🍪 زيزكوكيز · تقرير التعديلات والحذف</h1><div class="sub">${esc(dayLabel(d))} · يشمل التطبيق ودفترة · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
   <div class="k"><div>الإجمالي<b>${L.length}</b></div><div>تعديل<b>${E}</b></div><div>حذف<b class="x">${X}</b></div><div>معتمد<b>${st('approved')}</b></div><div>بانتظار الاعتماد<b>${st('pending')}</b></div><div>مرفوض<b>${st('rejected')}</b></div><div>بدون سبب<b class="x">${noWhy}</b></div></div>
   ${L.length?`<h2>حسب المستخدم</h2><table style="width:auto"><tr><th>المستخدم</th><th>تعديل</th><th>حذف</th></tr>${Object.entries(by).sort((a,b)=>(b[1].e+b[1].x)-(a[1].e+a[1].x)).map(([w,v])=>`<tr><td>${esc(w)}</td><td>${v.e}</td><td>${v.x}</td></tr>`).join('')}</table>
-  <h2>التفاصيل</h2><table><colgroup><col style="width:4%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:20%"><col style="width:12%"><col style="width:13%"><col style="width:16%"><col style="width:9%"></colgroup><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
+  <h2>التفاصيل</h2><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:6%"><col style="width:11%"><col style="width:17%"><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:13%"><col style="width:7%"></colgroup><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>العميل</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
   </body></html>`}
 function printChgReport(d){
   const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
@@ -454,13 +454,23 @@ function printChgReport(d){
 let sysFixing=false;
 async function fixSysOwners(){
   if(sysFixing||!canDecide()||!SB||!SB.functions)return;
-  const L=S.changes.filter(c=>c.source==='daftra'&&String(c.editor??c.rep)==='-2'&&/^\d+$/.test(String(c.ref||''))&&/الفاتورة/.test(c.label||'')&&!c.ownerFixed);
+  /* also fill in the client (or supplier) of every Daftra log record, for the report's client column */
+  const num=c=>/^\d+$/.test(String(c.ref||'')),kindOf=c=>c.col==='sales'||c.col==='collections'?'inv':c.col==='clients'?'cli':c.col==='purchase_invoices'?'pur':'';
+  const L=S.changes.filter(c=>c.source==='daftra'&&num(c)&&kindOf(c)&&(!c.custFixed||(String(c.editor??c.rep)==='-2'&&c.col==='collections'&&!c.ownerFixed)));
   if(!L.length)return;sysFixing=true;
-  try{const {data,error}=await SB.functions.invoke('daftra-owner',{body:{ids:[...new Set(L.map(c=>String(c.ref)))]}});if(error||!data||!data.ok)return;
+  try{const ids=k=>[...new Set(L.filter(c=>kindOf(c)===k).map(c=>String(c.ref)))].slice(0,40);
+    const {data,error}=await SB.functions.invoke('daftra-owner',{body:{ids:ids('inv'),clients:ids('cli'),purchases:ids('pur')}});if(error||!data||!data.ok)return;
     const users=(S.meta.find(x=>x.id==='users')||{}).users||{};
-    for(const c of L){const o=data.owners[String(c.ref)];if(!o)continue;const nm=users[o.staff]||('مستخدم '+o.staff);
-      await rawPut('changes',{...c,rep:o.staff,byName:nm,sysBy:'النظام (أونلاين)',invNo:o.no,label:`${c.actLabel||'حذف مدفوعات الفاتورة'} رقم ${o.no}${o.client?' · '+o.client:''}`,ownerFixed:true})}
+    for(const c of L){const k=kindOf(c),r=String(c.ref);let n={...c};
+      if(k==='inv'){const o=(data.owners||{})[r];if(o===undefined)continue;if(o){n.cust=o.client;n.invNo=o.no;
+        if(String(c.editor??c.rep)==='-2'&&!c.ownerFixed){n={...n,rep:o.staff,byName:users[o.staff]||('مستخدم '+o.staff),sysBy:'النظام (أونلاين)',label:`${c.actLabel||'حذف مدفوعات الفاتورة'} رقم ${o.no}${o.client?' · '+o.client:''}`,ownerFixed:true}}}}
+      else if(k==='cli'){const o=(data.clients||{})[r];if(o===undefined)continue;if(o)n.cust=o}
+      else{const o=(data.suppliers||{})[r];if(o===undefined)continue;if(o){n.cust='المورد: '+o.supplier;n.invNo=o.no}}
+      n.custFixed=true;await rawPut('changes',n)}
   }catch(e){}finally{sysFixing=false}}
+/* the client a change is about: from the stored record, or what was looked up in Daftra */
+const chgClient=c=>{const v=c.cust||(c.before&&(c.before.client||c.before.c))||(c.after&&(c.after.client||c.after.c));if(v)return String(v);
+  if(c.col==='clients'&&!c.log)return String((c.label||'').split('·')[1]||'').trim();return ''};
 /* once a day the managers get yesterday's report: a phone notification and a banner until they open or dismiss it */
 function chgReportAlert(){
   if(!canDecide())return;const y=yesterdayISO(),L=repChanges(y);if(!L.length)return;
