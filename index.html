@@ -2015,10 +2015,16 @@ function installHelp(){
   document.body.appendChild(d);
 }
 /* the refresh button: drop the cached app shell, update the service worker and reload the newest version */
-document.getElementById('hardRefresh')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.lastChild.textContent='جارٍ التحديث…';
+/* a round 🔄 button always on screen (also on the login page), above the help button */
+(()=>{const f=document.createElement('button');f.type='button';f.id='refreshFab';f.title='تحديث التطبيق لآخر نسخة';f.setAttribute('aria-label','تحديث التطبيق');f.textContent='🔄';
+  f.style.cssText='position:fixed;bottom:78px;left:18px;z-index:1000;width:50px;height:50px;border-radius:50%;border:2px solid var(--accent,#7a4b2a);background:#fff;font-size:1.45rem;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);display:grid;place-items:center;padding:0';
+  f.addEventListener('click',()=>hardRefresh(f));document.body.appendChild(f)})();
+document.getElementById('hardRefresh')?.addEventListener('click',e=>hardRefresh(e.currentTarget));
+async function hardRefresh(b){b.disabled=true;if(b.id==='refreshFab')b.style.animation='zzspin 1s linear infinite';else b.lastChild.textContent='جارٍ التحديث…';
+  if(!document.getElementById('zzspinCss')){const s=document.createElement('style');s.id='zzspinCss';s.textContent='@keyframes zzspin{to{transform:rotate(360deg)}}';document.head.appendChild(s)}
   try{if('caches' in window){const K=await caches.keys();await Promise.all(K.map(k=>caches.delete(k)))}
     if(navigator.serviceWorker){const R=await navigator.serviceWorker.getRegistrations();await Promise.all(R.map(r=>r.update().catch(()=>{})))}}catch(err){}
-  const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())});
+  const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())}
 window.addEventListener('appinstalled',()=>{const b=$('#installApp');if(b)b.hidden=true;toast('تم تثبيت التطبيق')});
 const filt=a=>sortByName(a.filter(x=>draft.itemFilter==='active'?!x.inactive:draft.itemFilter==='inactive'?!!x.inactive:true)).sort((a,b)=>(a.inactive?1:0)-(b.inactive?1:0));
 const stateCell=(col,x)=>`<div class="actions"><span class="chip ${x.inactive?'low':'ok'}">${x.inactive?'معطل':'نشط'}</span><button type="button" class="sm ghost wr" data-toggle="${col}" data-id="${esc(x.id)}">${x.inactive?'تفعيل':'تعطيل'}</button></div>`;
