@@ -173,6 +173,7 @@ body{margin:0;font-size:14px}
       <input type="date" id="day">
       <button class="sm" id="nextDay" type="button" aria-label="اليوم التالي">←</button>
       <button class="sm" id="toToday" type="button">اليوم</button>
+      <button class="sm iconbtn" id="hardRefresh" type="button" title="تحديث التطبيق لآخر نسخة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>تحديث</button>
       <button class="sm pri iconbtn" id="installApp" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7"/><path d="M9 11l3 3 3-3"/><path d="M10 18h4"/></svg>تثبيت التطبيق</button>
       <span class="acct" id="acct" hidden><span class="acctico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span><span class="acctname"><b id="acctName"></b><small id="acctRole"></small></span>
       <a class="sm iconbtn permlink" id="permLink" href="#users" hidden title="المستخدمون والصلاحيات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>الصلاحيات</a>
@@ -970,7 +971,8 @@ function vMarketing(){
   const ST={pending:['prog','⏳ بانتظار الاعتماد'],approved:['done','✅ معتمد للنشر'],rejected:['low','✕ مرفوض']};
   const safe=u=>/^https:\/\/[^"'<>\s]+$/i.test(u||'');
   const extra=c=>{let h='';
-    if(c.mediaKind==='video'&&safe(c.media))h+=`<video src="${esc(c.media)}" controls playsinline preload="metadata" style="width:100%;max-height:340px;border-radius:10px;background:#000"></video>`;
+    if(c.mediaKind==='video'&&safe(c.media))h+=`<video src="${esc(c.media)}#t=0.1" controls playsinline preload="metadata" onerror="this.nextElementSibling.hidden=false" style="width:100%;max-height:340px;border-radius:10px;background:#000"></video><div class="note" hidden style="margin:0;font-size:.82rem">⚠️ الفيديو ما اشتغل داخل التطبيق على جهازك${/\.mov$/i.test(c.media)?' (صيغته MOV من الآيفون، وبعض الجوالات ما تشغّلها)':''}. افتحه من الزر تحت، أو اضغط 🔄 تحديث فوق.</div>
+      <div class="actions" style="gap:6px;flex-wrap:wrap"><a class="sm" href="${esc(c.media)}" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">▶️ فتح الفيديو</a><a class="sm" href="${esc(c.media)}" download style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">⬇️ تنزيل</a></div>`;
     const L=(c.links||[]).filter(d=>safe(d.url));
     if(L.length>1||(L.length&&c.mediaKind==='video'))h+=`<div style="display:flex;gap:6px;flex-wrap:wrap">${L.map(d=>`<a href="${esc(d.url)}" target="_blank" rel="noopener" style="text-align:center;font-size:.72rem;color:var(--muted);text-decoration:none"><img src="${esc(d.url)}" alt="" loading="lazy" style="height:84px;border-radius:6px;border:1px solid var(--line);display:block">${esc(d.f)}</a>`).join('')}</div>`;
     if(c.mediaKind==='image'&&safe(c.media))h+=`<a href="${esc(c.media)}" target="_blank" rel="noopener" style="font-size:.8rem">الصورة الأصلية ↗</a>`;
@@ -2012,6 +2014,11 @@ function installHelp(){
   d.style.cssText='position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;padding:16px';
   document.body.appendChild(d);
 }
+/* the refresh button: drop the cached app shell, update the service worker and reload the newest version */
+document.getElementById('hardRefresh')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.lastChild.textContent='جارٍ التحديث…';
+  try{if('caches' in window){const K=await caches.keys();await Promise.all(K.map(k=>caches.delete(k)))}
+    if(navigator.serviceWorker){const R=await navigator.serviceWorker.getRegistrations();await Promise.all(R.map(r=>r.update().catch(()=>{})))}}catch(err){}
+  const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())});
 window.addEventListener('appinstalled',()=>{const b=$('#installApp');if(b)b.hidden=true;toast('تم تثبيت التطبيق')});
 const filt=a=>sortByName(a.filter(x=>draft.itemFilter==='active'?!x.inactive:draft.itemFilter==='inactive'?!!x.inactive:true)).sort((a,b)=>(a.inactive?1:0)-(b.inactive?1:0));
 const stateCell=(col,x)=>`<div class="actions"><span class="chip ${x.inactive?'low':'ok'}">${x.inactive?'معطل':'نشط'}</span><button type="button" class="sm ghost wr" data-toggle="${col}" data-id="${esc(x.id)}">${x.inactive?'تفعيل':'تعطيل'}</button></div>`;
