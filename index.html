@@ -721,22 +721,26 @@ function vTeam(){
   const card=p=>{const t=teamInfo(p.id),nm=p.name||showLogin(p.email)||'مستخدم',tel=telOf(t.phone),wa=waOf(t.phone);
     return `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:12px">
     <div style="display:flex;gap:10px;align-items:center"><span style="width:40px;height:40px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-weight:700;font-size:1.1rem">${esc(nm.trim().charAt(0))}</span>
-      <div><b>${esc(nm)}</b>${p.id===ME?' <span class="chip">أنت</span>':''}<div class="muted" style="font-size:.82rem">${esc(t.title||roleName(p.role))}</div></div></div>
+      <div><b>${esc(nm)}</b>${p.id===ME?' <span class="chip">أنت</span>':''}${headOf(p.id)?' <span class="chip done">👔 رئيس القسم</span>':''}<div class="muted" style="font-size:.82rem">${esc(t.title||roleName(p.role))}</div></div></div>
     <div class="actions" style="gap:6px;flex-wrap:wrap">${tel?`<a class="sm" href="tel:${esc(tel)}">📞 اتصال</a>`:''}${wa.length>=10?`<a class="sm" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}
       ${p.id!==ME?`<button type="button" class="sm pri" data-helpto="${esc(p.id)}">🆘 اطلب مساعدة</button>`:''}${mgr?`<button type="button" class="sm ghost" data-teamedit="${esc(p.id)}">تعديل</button>`:''}</div></div>`};
-  let h=`<div class="sechead"><h2>👥 فريق زيزكوكيز</h2><span class="sub">${fmt(L.length)} شخص · اضغط "اطلب مساعدة" ويوصله طلبك مع تنبيه</span></div>`;
-  h+=Object.keys(HELP_DEPTS).filter(d=>groups[d]).map(d=>`<section class="sec"><h3>${esc(HELP_DEPTS[d])} <span class="chip">${fmt(groups[d].length)}</span></h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${groups[d].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(card).join('')}</div></section>`).join('');
+  let h=`<div class="sechead"><h2>👥 فريق زيزكوكيز</h2><span class="sub">${fmt(L.length)} شخص · ${fmt(Object.keys(DEPTS).length)} أقسام · لكل قسم رئيس ومساعد ذكي، وفوقهم المدير العام الذكي</span></div>`;
+  if(mgr)h+=deptReportPanel();
+  const head=d=>{const id=deptHead(d);return `<span class="muted" style="font-size:.85rem;font-weight:400">👔 رئيس القسم: <b>${id?esc(personName(id)):'غير محدد'}</b> · <a href="#ai" data-aidept="${d}">🤖 المساعد الذكي</a></span>`};
+  h+=Object.keys(HELP_DEPTS).filter(d=>groups[d]||DEPTS[d]).map(d=>`<section class="sec"><div class="sechead" style="flex-wrap:wrap;gap:6px"><h3 style="margin:0">${esc(HELP_DEPTS[d])} <span class="chip">${fmt((groups[d]||[]).length)}</span></h3>${DEPTS[d]?head(d):''}</div>
+    ${(groups[d]||[]).length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${groups[d].sort((a,b)=>(deptHead(d)===b.id)-(deptHead(d)===a.id)||String(a.name||'').localeCompare(String(b.name||''),'ar')).map(card).join('')}</div>`:'<p class="muted" style="font-size:.85rem">ما فيه موظفين في القسم بعد. المساعد الذكي يغطّيه، وتقدر تضيف موظف من "تعديل" عند أي شخص.</p>'}</section>`).join('');
   if(mgr&&ed){const t=teamInfo(ed.id);h+=`<section class="sec card" style="gap:10px"><div class="sechead" style="margin:0"><h3>✏️ ${esc(ed.name||ed.email||'')}</h3><button type="button" class="sm ghost" id="teamCancel">إلغاء</button></div>
     <form class="entry" id="fTeam"><div class="fld"><label for="tm-t">المسمى الوظيفي</label><input id="tm-t" value="${esc(t.title||'')}" placeholder="مثال: مشرف الإنتاج"></div>
       <div class="fld"><label for="tm-p">الجوال</label><input id="tm-p" dir="ltr" value="${esc(t.phone||'')}" placeholder="05xxxxxxxx"></div>
       <div class="fld"><label for="tm-d">القسم</label><select id="tm-d">${Object.keys(DEPTS).map(k=>`<option value="${k}"${memberDept(ed)===k?' selected':''}>${esc(DEPTS[k])}</option>`).join('')}</select></div>
+      <div class="fld"><label for="tm-h">رئيس القسم؟</label><select id="tm-h"><option value="">لا</option><option value="1"${headOf(ed.id)?' selected':''}>نعم، رئيس قسمه</option></select></div>
       <div class="actions"><button class="pri" type="submit">حفظ</button></div></form></section>`}
   else if(mgr)h+=`<p class="muted" style="font-size:.85rem">الأعضاء هم حسابات التطبيق. لإضافة شخص جديد: ادعه من تبويب الصلاحيات، وبعدين اضغط "تعديل" عنده وأضف جواله ومسماه وقسمه.</p>`;
   return h}
 async function saveTeamForm(){const m=teamMeta(),id=draft.teamEdit;if(!id)return;
-  const members={...(m.members||{}),[id]:{title:val('tm-t').trim(),phone:val('tm-p').trim(),dept:val('tm-d')}};
-  if(await put('meta',{...m,id:'team',members})){draft.teamEdit='';toast('تم الحفظ');render()}}
+  const dept=val('tm-d'),members={...(m.members||{}),[id]:{title:val('tm-t').trim(),phone:val('tm-p').trim(),dept}};
+  const heads={...(m.heads||{})};Object.keys(heads).forEach(k=>{if(heads[k]===id)delete heads[k]});if(val('tm-h')==='1')heads[dept]=id;
+  if(await put('meta',{...m,id:'team',members,heads})){draft.teamEdit='';toast('تم الحفظ');render()}}
 /* ---------- help: anyone asks the right department or person; they get an alert and follow it until solved ---------- */
 function vHelp(){
   const to=draft.helpTo?PROFILES.find(p=>p.id===draft.helpTo):null,mgr=canDecide();
@@ -855,6 +859,103 @@ async function aiAsk(){const dept=draft.aiDept||AI_DEPT_OF(),t=val('ai-in').trim
 async function aiSuggest(){const dept=draft.aiDept||AI_DEPT_OF();if(aiBusy.sug)return;aiBusy.sug=1;render();toast('🤖 الفريق الذكي يحلل بيانات القسم…');
   try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'suggest',dept,context:aiContext(dept)}});if(error||!data||!data.ok)toast(aiErr(data));else toast('💡 وصلت المقترحات، بانتظار اعتماد الإدارة')}
   catch(e){toast(aiErr())}finally{delete aiBusy.sug;render()}}
+/* ---------- department teams: each department has a head (a person) and an AI specialist; the AI general manager oversees all of them and writes a daily report ---------- */
+const deptHead=k=>(teamMeta().heads||{})[k]||'';
+const headOf=id=>Object.keys(teamMeta().heads||{}).find(k=>teamMeta().heads[k]===id)||'';
+const deptMembers=k=>teamList().filter(p=>memberDept(p)===k);
+const sar=v=>fmt(Math.round(v||0))+' ر.س';
+/* one department's day in numbers, plus the warnings the general manager should see */
+function deptDay(k,d){
+  const T=tasksOn(d).filter(t=>t.dept===k),st=t=>taskState(t,d),cnt=s=>T.filter(t=>(st(t)||{}).state===s).length;
+  const tasks={n:T.length,done:cnt('done'),part:cnt('part'),no:cnt('no'),none:T.filter(t=>!st(t)).length,miss:T.filter(t=>(st(t)||{}).state!=='done').map(t=>t.title)};
+  const H=helpReqs().filter(q=>q.dept===k);
+  const help={nw:H.filter(q=>isoLocal(q.at||0)===d).length,open:H.filter(q=>helpState(q)!=='done').length,urgent:H.filter(q=>q.pri==='u'&&helpState(q)!=='done').length,
+    solved:H.filter(q=>helpUpds(q).some(u=>u.status==='done'&&isoLocal(u.at||0)===d)).length};
+  const P=deptMembers(k),A=P.map(p=>attDay(S.attendance.filter(r=>r.by===p.id),d));
+  const att={n:P.length,in:A.filter(Boolean).length,late:A.filter(x=>x&&x.late).length};
+  const m=[],w=[];
+  if(k==='sales'){const s=S.sales.filter(x=>x.date===d),r=S.returns.filter(x=>x.date===d),sv=s.reduce((a,x)=>a+gval(x),0),rv=r.reduce((a,x)=>a+gval(x),0),cv=S.collections.filter(x=>x.date===d).reduce((a,x)=>a+num(x.amount),0);
+    const pr=sv?Math.round(rv/sv*100):0;m.push(['المبيعات',sar(sv)],['المرتجعات',sar(rv)+(sv?` · ${pr}%`:'')],['التحصيل',sar(cv)],['فواتير',fmt(new Set(s.map(x=>x.invoice)).size)]);
+    if(pr>=10)w.push(`نسبة المرتجعات ${pr}% من المبيعات`);
+    const smp=S.changes.filter(c=>c.kind==='sample'&&c.status==='pending').length;if(smp)w.push(`${fmt(smp)} عينة بانتظار الاعتماد`)}
+  if(k==='prod'){const o=S.orders.filter(x=>x.date===d);m.push(['طلبات الإنتاج',fmt(o.length)],['الكمية',fmt(o.reduce((a,x)=>a+num(x.qty),0))]);
+    const c=S.calcs.filter(x=>x.date===d);if(c.length)m.push(['حسبة الإنتاج',c.some(x=>x.status==='approved'||x.approvedAt)?'معتمدة':'غير معتمدة'])}
+  if(k==='acc'){const L=repChanges(d),pend=pendingChanges().length,why=S.changes.filter(c=>isReq(c)&&needsReason(c)).length;
+    m.push(['تعديل وحذف في اليوم',fmt(L.length)],['بانتظار الاعتماد',fmt(pend)],['بدون سبب',fmt(why)]);if(why)w.push(`${fmt(why)} تعديل أو حذف في دفترة بدون سبب`)}
+  if(PUB_DEPTS.includes(k)){const pubDept=c=>PUB_DEPTS.includes(c.dept)?c.dept:'mkt',Pb=S.changes.filter(c=>c.kind==='publish'&&pubDept(c)===k);
+    const nw=Pb.filter(c=>isoLocal(c.at||0)===d).length,pend=Pb.filter(c=>c.status==='pending').length;m.push(['مواد جديدة',fmt(nw)],['بانتظار اعتماد النشر',fmt(pend)]);if(pend>=5)w.push(`${fmt(pend)} مادة تنتظر اعتماد النشر`)}
+  if(k==='admin'){const n=pendingChanges().length+pendingAI().length;m.push(['كل ما ينتظر الاعتماد',fmt(n)]);if(n>=20)w.push(`${fmt(n)} طلب ينتظر اعتمادك`)}
+  if(!T.length)w.push('ما فيه مهام محددة للقسم في هذا اليوم');
+  else if(tasks.done<tasks.n)w.push(`${fmt(tasks.n-tasks.done)} من ${fmt(tasks.n)} مهمة ما اكتملت`);
+  if(help.urgent)w.push(`${fmt(help.urgent)} طلب مساعدة عاجل مفتوح`);
+  if(att.late)w.push(`${fmt(att.late)} تأخير في الحضور`);
+  const pct=T.length?Math.round(tasks.done*100/T.length):null;
+  return {k,tasks,help,att,m,w,pct,head:deptHead(k)}}
+const deptGrade=x=>x.pct==null?['—','var(--muted)']:x.pct>=90?['ممتاز','var(--good)']:x.pct>=70?['جيد','var(--good)']:x.pct>=40?['يحتاج متابعة','var(--warn)']:['ضعيف','var(--bad)'];
+/* the AI general manager's written summary for a day (help record kind "daily"), approved like any AI proposal */
+const aiDaily=d=>S.help.filter(x=>x.kind==='daily'&&x.date===d).sort((a,b)=>(b.at||0)-(a.at||0))[0]||null;
+function dailyContext(d){return [`التاريخ: ${d} (${dayLabel(d)})`].concat(Object.keys(DEPTS).map(k=>{const x=deptDay(k,d);
+  return `## ${DEPTS[k]}${x.head?` · الرئيس: ${personName(x.head)}`:''}\nالموظفين ${x.att.n} · حضر ${x.att.in} · تأخير ${x.att.late}\nالمهام: ${x.tasks.n} · تم ${x.tasks.done} · جزئي ${x.tasks.part} · لم يتم ${x.tasks.no} · بدون تسجيل ${x.tasks.none}${x.tasks.miss.length?`\nما اكتمل: ${x.tasks.miss.slice(0,6).join('، ')}`:''}\nالمساعدة: جديد ${x.help.nw} · مفتوح ${x.help.open} · عاجل ${x.help.urgent} · انحل ${x.help.solved}${x.m.length?'\n'+x.m.map(([a,b])=>a+': '+b).join(' · '):''}${x.w.length?'\nتنبيهات: '+x.w.join('؛ '):''}`})).join('\n\n')}
+let aiDailyBusy=false;
+async function askAiDaily(d,quiet){if(aiDailyBusy||!canDecide())return;aiDailyBusy=true;if(!quiet){toast('🤖 المدير الذكي يكتب ملخص اليوم…');render()}
+  try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'daily',date:d,context:dailyContext(d)}});if(error||!data||!data.ok){if(!quiet)toast(aiErr(data))}else if(!quiet)toast('🤖 وصل ملخص المدير الذكي، بانتظار اعتمادك')}
+  catch(e){if(!quiet)toast(aiErr())}finally{aiDailyBusy=false;render()}}
+function deptReportHTML(d){
+  const X=Object.keys(DEPTS).map(k=>deptDay(k,d)),all=X.reduce((a,x)=>({n:a.n+x.tasks.n,done:a.done+x.tasks.done}),{n:0,done:0}),W=X.flatMap(x=>x.w.map(w=>[DEPTS[x.k],w])),ai=aiDaily(d);
+  const sec=x=>{const g=deptGrade(x);return `<section><h2>${esc(DEPTS[x.k])} <span class="g" style="color:${g[1]}">${x.pct==null?'':x.pct+'% · '}${g[0]}</span></h2>
+    <div class="sub">👔 رئيس القسم: ${x.head?esc(personName(x.head)):'غير محدد'} · 🤖 المساعد الذكي للقسم · الموظفين ${fmt(x.att.n)} · حضر ${fmt(x.att.in)}${x.att.late?` · تأخير ${fmt(x.att.late)}`:''}</div>
+    <table><tr><th>المهام</th><th>تم</th><th>جزئي</th><th>لم يتم</th><th>بدون تسجيل</th><th>مساعدة جديدة</th><th>مفتوحة</th><th>انحلت</th></tr>
+    <tr><td>${fmt(x.tasks.n)}</td><td>${fmt(x.tasks.done)}</td><td>${fmt(x.tasks.part)}</td><td class="x">${fmt(x.tasks.no)}</td><td>${fmt(x.tasks.none)}</td><td>${fmt(x.help.nw)}</td><td>${fmt(x.help.open)}${x.help.urgent?` <b class="x">(${fmt(x.help.urgent)} عاجل)</b>`:''}</td><td>${fmt(x.help.solved)}</td></tr></table>
+    ${x.m.length?`<div class="m">${x.m.map(([a,b])=>`<span>${esc(a)}: <b>${esc(b)}</b></span>`).join('')}</div>`:''}
+    ${x.tasks.miss.length?`<div><small>ما اكتمل:</small> ${x.tasks.miss.slice(0,8).map(esc).join('، ')}</div>`:''}
+    ${x.w.length?`<ul>${x.w.map(w=>`<li class="x">${esc(w)}</li>`).join('')}</ul>`:'<div class="ok">✓ ما فيه ملاحظات</div>'}</section>`};
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير اليومي للأقسام ${esc(d)}</title><style>
+  @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:10px;margin:0}
+  h1{font-size:18px;margin:0 0 2px}h2{font-size:13px;margin:0 0 3px;display:flex;justify-content:space-between}.g{font-size:11px}.sub{color:#666;margin-bottom:6px}
+  .k{display:flex;gap:8px;margin:8px 0 10px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
+  section{border:1px solid #ddd;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #bbb;padding:3px 5px;text-align:center}th{background:#f1ece4}
+  .m{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0}.x{color:#b3261e}.ok{color:#1b7f3b}ul{margin:4px 0;padding-inline-start:18px}small{color:#666}.ai{white-space:pre-line;border:2px solid #8a5a00;border-radius:8px;padding:8px 10px;margin-bottom:10px}</style></head><body>
+  <h1>🍪 زيزكوكيز · التقرير اليومي للأقسام</h1><div class="sub">${esc(dayLabel(d))} · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
+  <div class="k"><div>الأقسام<b>${fmt(X.length)}</b></div><div>المهام المنجزة<b>${fmt(all.done)} / ${fmt(all.n)}</b></div><div>نسبة الإنجاز<b>${all.n?Math.round(all.done*100/all.n):0}%</b></div><div>طلبات مساعدة مفتوحة<b>${fmt(X.reduce((a,x)=>a+x.help.open,0))}</b></div><div>تنبيهات<b class="x">${fmt(W.length)}</b></div></div>
+  <section><h2>🤖 ملخص المدير العام الذكي</h2>${ai?`<div class="ai">${mdLite(aiText(ai))}</div><small>${aiState(ai)==='approved'?'✅ معتمد من الإدارة':aiState(ai)==='rejected'?'مرفوض':'⏳ بانتظار اعتماد الإدارة'}</small>`
+    :`${W.length?`<b>أهم ما يحتاج متابعة:</b><ul>${W.slice(0,12).map(([a,b])=>`<li><b>${esc(a)}:</b> ${esc(b)}</li>`).join('')}</ul>`:'<div class="ok">✓ كل الأقسام بدون ملاحظات</div>'}<small>ملخص آلي من بيانات التطبيق. الملخص المكتوب من المدير الذكي يظهر هنا بعد تفعيل مفتاح Claude API.</small>`}</section>
+  ${X.map(sec).join('')}</body></html>`}
+function printDeptReport(d){
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
+  const w=f.contentWindow;w.document.open();w.document.write(deptReportHTML(d));w.document.close();
+  setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400);
+  try{localStorage.setItem('deptRepSeen',d)}catch(e){}}
+/* once a day: yesterday's department report is ready (phone notification + banner), and the AI manager is asked to write its summary */
+function deptReportAlert(){
+  if(!canDecide())return;const y=yesterdayISO();
+  let last='';try{last=localStorage.getItem('deptRepNotified')||''}catch(e){}if(last===y)return;
+  try{localStorage.setItem('deptRepNotified',y)}catch(e){}
+  if(!aiDaily(y))askAiDaily(y,true);
+  const X=Object.keys(DEPTS).map(k=>deptDay(k,y)),W=X.reduce((a,x)=>a+x.w.length,0),title='📊 التقرير اليومي للأقسام جاهز',body=`${dayLabel(y)} · ${fmt(W)} تنبيه. افتحه من تبويب الفريق`;
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'deptrep-'+y,data:{url:'./#team'}})).catch(()=>{})}
+function deptReportBanner(){
+  if(!canDecide())return '';const y=yesterdayISO();let seen='';try{seen=localStorage.getItem('deptRepSeen')||''}catch(e){}if(seen>=y)return '';
+  const W=Object.keys(DEPTS).reduce((a,k)=>a+deptDay(k,y).w.length,0);
+  return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--accent)">📊 التقرير اليومي للأقسام لأمس جاهز · ${fmt(W)} تنبيه<span class="actions"><button type="button" class="sm pri" data-deptpdf="${y}">تحميل PDF</button><a class="sm" href="#team" style="padding:6px 12px;border-radius:8px;text-decoration:none">عرض</a><button type="button" class="sm" data-deptseen="${y}">تم</button></span></div>`}
+/* the report on screen, at the top of the team tab (managers) */
+function deptReportPanel(){
+  const d=draft.repDay||yesterdayISO(),X=Object.keys(DEPTS).map(k=>deptDay(k,d)),ai=aiDaily(d),st=ai?aiState(ai):'';
+  const card=x=>{const g=deptGrade(x);return `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:12px;border-inline-start:4px solid ${g[1]}">
+    <div class="sechead" style="margin:0"><b>${esc(DEPTS[x.k])}</b><span class="chip" style="color:${g[1]}">${x.pct==null?'':x.pct+'% · '}${g[0]}</span></div>
+    <span class="muted" style="font-size:.8rem">👔 ${x.head?esc(personName(x.head)):'بدون رئيس'} · 🤖 مساعد ذكي · ${fmt(x.att.in)}/${fmt(x.att.n)} حضور</span>
+    <span style="font-size:.86rem">المهام ${fmt(x.tasks.done)}/${fmt(x.tasks.n)} · مساعدة مفتوحة ${fmt(x.help.open)}${x.m.length?' · '+x.m.slice(0,2).map(([a,b])=>`${esc(a)} <b>${esc(b)}</b>`).join(' · '):''}</span>
+    ${x.w.length?`<div style="font-size:.82rem;color:var(--bad)">${x.w.map(esc).join('<br>')}</div>`:'<span style="font-size:.82rem;color:var(--good)">✓ بدون ملاحظات</span>'}</div>`};
+  const db=(v,l)=>`<button type="button" class="sm${d===v?' pri':''}" data-repday="${v}">${l}</button>`;
+  return `<section class="sec card" style="gap:10px;border:2px solid var(--accent)">
+    <div class="sechead" style="margin:0;flex-wrap:wrap;gap:8px"><h3 style="margin:0">📊 التقرير اليومي للأقسام · ${esc(dayLabel(d))}</h3>
+      <span class="actions" style="gap:6px;flex-wrap:wrap">${db(yesterdayISO(),'أمس')}${db(todayISO(),'اليوم حتى الآن')}<button type="button" class="sm pri" data-deptpdf="${d}">تحميل PDF</button></span></div>
+    <div style="border:1px dashed var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px"><b>🤖 المدير العام الذكي</b>
+      <span class="muted" style="font-size:.82rem">يشرف على ${fmt(X.length)} أقسام، لكل قسم رئيس من الفريق ومساعد ذكي متخصص. يكتب ملخص اليوم ومقترحاته، وما يوصل للأقسام إلا بعد اعتمادك.</span>
+      ${ai?(st==='pending'?`<textarea id="aie-${esc(ai.id)}" rows="10" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)">${esc(ai.text)}</textarea><div class="actions"><button type="button" class="sm pri" data-aiok="${esc(ai.id)}" data-ok="1">✓ اعتماد</button><button type="button" class="sm" data-aiok="${esc(ai.id)}" data-ok="0">✕ رفض</button><button type="button" class="sm ghost" data-aidaily="${d}">🔄 ملخص جديد</button></div>`
+        :`<div style="white-space:pre-line">${mdLite(aiText(ai))}</div><span class="chip ${st==='approved'?'done':'low'}">${st==='approved'?'✅ معتمد':'مرفوض'}</span>`)
+        :`<div class="actions"><button type="button" class="sm pri" data-aidaily="${d}"${aiDailyBusy?' disabled':''}>${aiDailyBusy?'⏳ يكتب…':'🤖 اطلب ملخص المدير الذكي'}</button></div>`}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${X.map(card).join('')}</div></section>`}
 let MEDIA_LINK='';
 async function loadMediaLink(rotate){const {data,error}=await SB.rpc('owner_media_code',{rotate:!!rotate});if(error||!data){toast('تعذر جلب الرابط');return}
   MEDIA_LINK=location.origin+location.pathname.replace(/[^/]*$/,'')+'upload.html#k='+data;render();if(rotate)toast('أُلغي الرابط القديم، وهذا الرابط الجديد')}
@@ -1007,7 +1108,7 @@ async function startData(session){
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
   setTimeout(fixSysOwners,2500);
-  chgReportAlert();clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();fixSysOwners();render()},30*60e3);
+  chgReportAlert();setTimeout(deptReportAlert,4000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -1059,6 +1160,7 @@ function render(){
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
   if(ready)h+=chgReportBanner();
+  if(ready&&view!=='team')h+=deptReportBanner();
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
@@ -2159,6 +2261,10 @@ document.addEventListener('click',async e=>{
   if(b.dataset.helpf){draft.helpF=b.dataset.helpf;render();return}
   if(b.dataset.hup){helpUpdate(b.dataset.hup,b.dataset.st||'');return}
   if(b.dataset.chgpdf){printChgReport(b.dataset.chgpdf);render();return}
+  if(b.dataset.deptpdf){printDeptReport(b.dataset.deptpdf);render();return}
+  if(b.dataset.deptseen){try{localStorage.setItem('deptRepSeen',b.dataset.deptseen)}catch(e){}render();return}
+  if(b.dataset.repday){draft.repDay=b.dataset.repday;render();return}
+  if(b.dataset.aidaily){askAiDaily(b.dataset.aidaily,false);return}
   if(b.dataset.chgseen){try{localStorage.setItem('chgRepSeen',b.dataset.chgseen)}catch(e){}render();return}
   if(b.id==='approveAll'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;const ids=[...document.querySelectorAll('[data-chg][data-ok="1"]')].map(x=>x.dataset.chg).filter(id=>{const c=byId('changes',id)||{};return c.source==='daftra'&&!needsReason(c)});let n=0;
