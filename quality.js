@@ -313,7 +313,7 @@ function qaReportHTML(d){const Q=qaDay(d),set=qaSet(),g=qaGrade(Q.pct),ok=v=>v?'
   .k{display:flex;gap:8px;margin:8px 0 10px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
   section{border:1px solid #ddd;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #bbb;padding:3px 5px;text-align:center}th{background:#f1ece4}td.l{text-align:start}
   .x{color:#b3261e}.ok{color:#1b7f3b}.cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}ul{margin:4px 0;padding-inline-start:18px}.sig{display:flex;justify-content:space-between;margin-top:18px;font-size:11px}</style></head><body>
-  <h1>🍪 زيزكوكيز · تقرير الجودة وسلامة الغذاء <small style="font-size:11px;color:#666;direction:ltr;display:inline-block">${QA_FORMS.daily[0]}</small></h1><div class="sub">${esc(dayLabel(d))} · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
+  ${brandHead(`زيزكوكيز · تقرير الجودة وسلامة الغذاء <small style="font-size:11px;color:#666;direction:ltr;display:inline-block">${QA_FORMS.daily[0]}</small>`,`${esc(dayLabel(d))} · طُبع ${esc(new Date().toLocaleString('ar'))}`)}
   <div class="k"><div>نسبة الالتزام<b style="color:${g[1]}">${Q.pct==null?'—':Q.pct+'%'} ${g[0]}</b></div><div>الفحوصات<b>${fmt(Q.checks)} / ${fmt(Q.lists)}</b></div><div>قراءات الحرارة<b>${fmt(Q.T.length)}${Q.Tbad.length?` <span class="x">(${fmt(Q.Tbad.length)} خارج الحد)</span>`:''}</b></div><div>الدفعات<b>${fmt(Q.B.length)}</b></div><div>عدم مطابقة مفتوحة<b class="${Q.open.length?'x':''}">${fmt(Q.open.length)}</b></div></div>
   <section><h2>⚠️ التنبيهات</h2>${Q.w.length?`<ul>${Q.w.map(w=>`<li class="x">${esc(w)}</li>`).join('')}</ul>`:'<div class="ok">✓ ما فيه ملاحظات</div>'}</section>
   <div class="cols">${Object.entries(QA_LISTS).map(([l,lb])=>{const c=qaChk(l,d),it=c&&c.labels||set.lists[l]||[];
@@ -324,9 +324,7 @@ function qaReportHTML(d){const Q=qaDay(d),set=qaSet(),g=qaGrade(Q.pct),ok=v=>v?'
   ${Q.R.length?`<section><h2>📦 استلام المواد</h2><table><tr><th>المادة</th><th>المورد</th><th>Lot</th><th>الانتهاء</th><th>القرار</th></tr>${Q.R.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.supplier||'')}</td><td>${esc(x.lot||'')}</td><td>${esc(x.exp||'')}</td><td class="${x.result==='reject'?'x':'ok'}">${(QA_RCV[x.result]||QA_RCV.accept)[1]}</td></tr>`).join('')}</table></section>`:''}
   <section><h2>⚠️ عدم المطابقة المفتوحة</h2>${Q.open.length?`<table><tr><th>التاريخ</th><th>المشكلة</th><th>الخطورة</th><th>المسؤول</th><th>الموعد</th></tr>${Q.open.map(x=>`<tr><td>${esc(x.date)}</td><td class="l">${esc(x.title)}</td><td>${(QA_SEV[x.sev]||QA_SEV.med)[1]}</td><td>${x.owner?esc(personName(x.owner)):'—'}</td><td class="${qaOverdue(x)?'x':''}">${esc(x.due||'')}</td></tr>`).join('')}</table>`:'<div class="ok">✓ لا يوجد</div>'}</section>
   <div class="sig"><span>مسؤول الجودة: ____________________</span><span>مدير المصنع: ____________________</span></div></body></html>`}
-function qaPrint(html){const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
-  const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();
-  setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400)}
+const qaPrint=html=>printHTML(html);
 function printQaReport(d){qaPrint(qaReportHTML(d))}
 /* one controlled document: company header, form code, serial, fields, checklist, linked records and signatures */
 const QA_DOC_CSS=`@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}
@@ -338,7 +336,7 @@ const QA_DOC_CSS=`@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}bod
   .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}.sig div{border-top:1px solid #444;padding-top:4px;text-align:center;font-size:10.5px}.ft{margin-top:14px;color:#888;font-size:9px;display:flex;justify-content:space-between}`;
 function qaDocShell(code,title,no,date,body){
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(code)} ${esc(no||'')}</title><style>${QA_DOC_CSS}</style></head><body>
-  <div class="hd"><div><h1>🍪 ${esc(title)}</h1><div class="co">مصنع امداد الحلوى للحلويات · زيزكوكيز · جدة، المدينة الصناعية الأولى</div></div>
+  <div class="hd"><div style="display:flex;gap:12px;align-items:center"><img src="${LOGO_SRC}" alt="زيزكوكيز" style="width:64px;height:64px;border-radius:50%;object-fit:contain;flex:none"><div><h1>${esc(title)}</h1><div class="co">مصنع امداد الحلوى للحلويات · زيزكوكيز · جدة، المدينة الصناعية الأولى</div></div></div>
    <table class="meta"><tr><td>رمز النموذج</td><td style="direction:ltr">${esc(code)}</td></tr>${no?`<tr><td>رقم المعاملة</td><td style="direction:ltr"><b>${esc(no)}</b></td></tr>`:''}<tr><td>التاريخ</td><td>${esc(date||'')}</td></tr><tr><td>الإصدار</td><td>01</td></tr></table></div>
   ${body}
   <div class="sig"><div>أعدّه</div><div>مسؤول الجودة</div><div>اعتماد المدير</div></div>

@@ -183,6 +183,7 @@ body{margin:0;font-size:14px}
   <div class="wrap"><nav id="tabs">
     <a href="#today">ملخص اليوم</a>
     <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
+    <a href="#purchases" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>المشتريات</a>
     <a href="#quality" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 3.5v5a3 3 0 0 0 6 0v-5"/><path d="M9 15l2 2 4-4"/></svg>الجودة والهسب<span class="chip prog" id="qaBadge" hidden></span></a>
     <a href="#attendance" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>الحضور والانصراف</a>
     <a href="#marketing" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>التسويق<span class="chip prog" id="mktBadge" hidden></span></a>
@@ -216,14 +217,15 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="quality.js"></script>
+<script src="purchases.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','quality','team','help','ai','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','quality','team','help','ai','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','purchases','quality','team','help','ai','tasks','attendance','orders','issues','calc','items','charts','changes','social'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','itemsales','returns','collections','samples','targets','changes'],accounting:['today','purchases','quality','team','help','ai','tasks','attendance','social','visits','sales','itemsales','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','returns','collections','samples','targets','calc','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help'],production:['orders','approve','issues','calc','changes','tasks','attendance','help','quality'],rep:['orders','changes','tasks','samples','attendance','visits','help','quality'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help',quality:'quality'};
 let IS_OWNER=false,MYEMAIL='';
@@ -444,16 +446,22 @@ function chgReportHTML(d){
   h1{font-size:18px;margin:0 0 2px}.sub{color:#666;margin-bottom:10px}.k{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
   table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;text-align:right}th{background:#f1ece4}tr{page-break-inside:avoid}
   .x{color:#b3261e}.e{color:#8a5a00}s{color:#b3261e}small{color:#666}h2{font-size:13px;margin:10px 0 4px}</style></head><body>
-  <h1>🍪 زيزكوكيز · تقرير التعديلات والحذف</h1><div class="sub">${esc(dayLabel(d))} · يشمل التطبيق ودفترة · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
+  ${brandHead('زيزكوكيز · تقرير التعديلات والحذف',`${esc(dayLabel(d))} · يشمل التطبيق ودفترة · طُبع ${esc(new Date().toLocaleString('ar'))}`)}
   <div class="k"><div>الإجمالي<b>${L.length}</b></div><div>تعديل<b>${E}</b></div><div>حذف<b class="x">${X}</b></div><div>معتمد<b>${st('approved')}</b></div><div>بانتظار الاعتماد<b>${st('pending')}</b></div><div>مرفوض<b>${st('rejected')}</b></div><div>بدون سبب<b class="x">${noWhy}</b></div></div>
   ${L.length?`<h2>حسب المستخدم</h2><table style="width:auto"><tr><th>المستخدم</th><th>تعديل</th><th>حذف</th></tr>${Object.entries(by).sort((a,b)=>(b[1].e+b[1].x)-(a[1].e+a[1].x)).map(([w,v])=>`<tr><td>${esc(w)}</td><td>${v.e}</td><td>${v.x}</td></tr>`).join('')}</table>
   <h2>التفاصيل</h2><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:6%"><col style="width:11%"><col style="width:17%"><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:13%"><col style="width:7%"></colgroup><tr><th>#</th><th>الوقت</th><th>الإجراء</th><th>النوع</th><th>البيان</th><th>العميل</th><th>المستخدم</th><th>السبب</th><th>التغيير (قبل ← بعد)</th><th>الحالة</th></tr>${rows}</table>`:'<p>لا يوجد أي تعديل أو حذف في هذا اليوم.</p>'}
   </body></html>`}
-function printChgReport(d){
-  const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
-  const w=f.contentWindow;w.document.open();w.document.write(chgReportHTML(d));w.document.close();
-  setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400);
-  try{localStorage.setItem('chgRepSeen',d)}catch(e){}}
+/* every printed report and transaction carries the company logo; it is embedded as data so it prints even offline */
+let LOGO_SRC=new URL('logo.png',location.href).href;
+fetch('logo.png').then(r=>r.ok?r.blob():Promise.reject()).then(b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})).then(u=>{LOGO_SRC=u}).catch(()=>{});
+const brandHead=(title,sub)=>`<div style="display:flex;align-items:center;gap:12px;border-bottom:3px solid #4A2717;padding-bottom:8px;margin-bottom:8px"><img src="${LOGO_SRC}" alt="زيزكوكيز" style="width:64px;height:64px;border-radius:50%;object-fit:contain;flex:none;background:#fff"><div><h1 style="margin:0 0 2px">${title}</h1>${sub?`<div class="sub" style="margin:0">${sub}</div>`:''}</div></div>`;
+/* print a document from a hidden frame, after its images (the logo) have loaded */
+function printHTML(html){const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
+  const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();
+  const go=()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)};
+  const imgs=[...w.document.images].map(i=>i.complete?1:new Promise(ok=>{i.onload=i.onerror=ok}));
+  Promise.race([Promise.all(imgs),new Promise(ok=>setTimeout(ok,3000))]).then(()=>setTimeout(go,250))}
+function printChgReport(d){printHTML(chgReportHTML(d));try{localStorage.setItem('chgRepSeen',d)}catch(e){}}
 /* Daftra logs some actions (deleting an invoice's payments) as "system (online)"; name the employee whose account the invoice is in */
 let sysFixing=false;
 async function fixSysOwners(){
@@ -919,15 +927,12 @@ function deptReportHTML(d){
   .k{display:flex;gap:8px;margin:8px 0 10px;flex-wrap:wrap}.k div{border:1px solid #ccc;border-radius:6px;padding:6px 12px}.k b{font-size:16px;display:block}
   section{border:1px solid #ddd;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #bbb;padding:3px 5px;text-align:center}th{background:#f1ece4}
   .m{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0}.x{color:#b3261e}.ok{color:#1b7f3b}ul{margin:4px 0;padding-inline-start:18px}small{color:#666}.ai{white-space:pre-line;border:2px solid #8a5a00;border-radius:8px;padding:8px 10px;margin-bottom:10px}</style></head><body>
-  <h1>🍪 زيزكوكيز · التقرير اليومي للأقسام</h1><div class="sub">${esc(dayLabel(d))} · طُبع ${esc(new Date().toLocaleString('ar'))}</div>
+  ${brandHead('زيزكوكيز · التقرير اليومي للأقسام',`${esc(dayLabel(d))} · طُبع ${esc(new Date().toLocaleString('ar'))}`)}
   <div class="k"><div>الأقسام<b>${fmt(X.length)}</b></div><div>المهام المنجزة<b>${fmt(all.done)} / ${fmt(all.n)}</b></div><div>نسبة الإنجاز<b>${all.n?Math.round(all.done*100/all.n):0}%</b></div><div>طلبات مساعدة مفتوحة<b>${fmt(X.reduce((a,x)=>a+x.help.open,0))}</b></div><div>تنبيهات<b class="x">${fmt(W.length)}</b></div></div>
   <section><h2>🤖 ملخص المدير العام الذكي</h2>${ai?`<div class="ai">${mdLite(aiText(ai))}</div><small>${aiState(ai)==='approved'?'✅ معتمد من الإدارة':aiState(ai)==='rejected'?'مرفوض':'⏳ بانتظار اعتماد الإدارة'}</small>`
     :`${W.length?`<b>أهم ما يحتاج متابعة:</b><ul>${W.slice(0,12).map(([a,b])=>`<li><b>${esc(a)}:</b> ${esc(b)}</li>`).join('')}</ul>`:'<div class="ok">✓ كل الأقسام بدون ملاحظات</div>'}<small>ملخص آلي من بيانات التطبيق. الملخص المكتوب من المدير الذكي يظهر هنا بعد تفعيل مفتاح Claude API.</small>`}</section>
   ${X.map(sec).join('')}</body></html>`}
-function printDeptReport(d){
-  const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:0;bottom:0';document.body.appendChild(f);
-  const w=f.contentWindow;w.document.open();w.document.write(deptReportHTML(d));w.document.close();
-  setTimeout(()=>{try{w.focus();w.print()}catch(e){toast('تعذّر فتح الطباعة')}setTimeout(()=>f.remove(),60000)},400);
+function printDeptReport(d){printHTML(deptReportHTML(d));
   try{localStorage.setItem('deptRepSeen',d)}catch(e){}}
 /* once a day: yesterday's department report is ready (phone notification + banner), and the AI manager is asked to write its summary */
 function deptReportAlert(){
@@ -1161,7 +1166,7 @@ function render(){
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
