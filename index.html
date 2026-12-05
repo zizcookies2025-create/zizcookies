@@ -979,11 +979,11 @@ function vMarketing(){
   const ST={pending:['prog','⏳ بانتظار الاعتماد'],approved:['done','✅ معتمد للنشر'],rejected:['low','✕ مرفوض']};
   const safe=u=>/^https:\/\/[^"'<>\s]+$/i.test(u||'');
   const extra=c=>{let h='';
-    if(c.mediaKind==='video'&&safe(c.media))h+=`<video src="${esc(c.media)}#t=0.1" controls playsinline preload="metadata" onerror="this.nextElementSibling.hidden=false" style="width:100%;max-height:340px;border-radius:10px;background:#000"></video><div class="note" hidden style="margin:0;font-size:.82rem">⚠️ الفيديو ما اشتغل داخل التطبيق على جهازك${/\.mov$/i.test(c.media)?' (صيغته MOV من الآيفون، وبعض الجوالات ما تشغّلها)':''}. افتحه من الزر تحت، أو اضغط 🔄 تحديث فوق.</div>
-      <div class="actions" style="gap:6px;flex-wrap:wrap"><a class="sm" href="${esc(c.media)}" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">▶️ فتح الفيديو</a><a class="sm" href="${esc(c.media)}" download style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">⬇️ تنزيل</a></div>`;
+    if(c.mediaKind==='video'&&safe(c.media))h+=`<video src="${esc(sbU(c.media))}#t=0.1" controls playsinline preload="metadata" onerror="this.nextElementSibling.hidden=false" style="width:100%;max-height:340px;border-radius:10px;background:#000"></video><div class="note" hidden style="margin:0;font-size:.82rem">⚠️ الفيديو ما اشتغل داخل التطبيق على جهازك${/\.mov$/i.test(c.media)?' (صيغته MOV من الآيفون، وبعض الجوالات ما تشغّلها)':''}. افتحه من الزر تحت، أو اضغط 🔄 تحديث فوق.</div>
+      <div class="actions" style="gap:6px;flex-wrap:wrap"><a class="sm" href="${esc(sbU(c.media))}" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">▶️ فتح الفيديو</a><a class="sm" href="${esc(sbU(c.media))}" download style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">⬇️ تنزيل</a></div>`;
     const L=(c.links||[]).filter(d=>safe(d.url));
-    if(L.length>1||(L.length&&c.mediaKind==='video'))h+=`<div style="display:flex;gap:6px;flex-wrap:wrap">${L.map(d=>`<a href="${esc(d.url)}" target="_blank" rel="noopener" style="text-align:center;font-size:.72rem;color:var(--muted);text-decoration:none"><img src="${esc(d.url)}" alt="" loading="lazy" style="height:84px;border-radius:6px;border:1px solid var(--line);display:block">${esc(d.f)}</a>`).join('')}</div>`;
-    if(c.mediaKind==='image'&&safe(c.media))h+=`<a href="${esc(c.media)}" target="_blank" rel="noopener" style="font-size:.8rem">الصورة الأصلية ↗</a>`;
+    if(L.length>1||(L.length&&c.mediaKind==='video'))h+=`<div style="display:flex;gap:6px;flex-wrap:wrap">${L.map(d=>`<a href="${esc(sbU(d.url))}" target="_blank" rel="noopener" style="text-align:center;font-size:.72rem;color:var(--muted);text-decoration:none"><img src="${esc(sbU(d.url))}" alt="" loading="lazy" style="height:84px;border-radius:6px;border:1px solid var(--line);display:block">${esc(d.f)}</a>`).join('')}</div>`;
+    if(c.mediaKind==='image'&&safe(c.media))h+=`<a href="${esc(sbU(c.media))}" target="_blank" rel="noopener" style="font-size:.8rem">الصورة الأصلية ↗</a>`;
     if(c.specs&&c.specs.w)h+=c.specs.pass===false?`<div class="note" style="margin:0;font-size:.8rem">⚠️ غير مطابق للمواصفات، يحتاج مراجعتك: ${esc((c.specs.issues||[]).join('، '))}</div>`:`<span class="muted" style="font-size:.75rem">✓ مطابق للمواصفات · ${esc(c.specs.w)}×${esc(c.specs.h)}${c.specs.sec?` · ${esc(c.specs.sec)} ث`:''} · ${esc(c.specs.mb)} ميجا</span>`;
     return h};
   const card=c=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px">
@@ -1087,12 +1087,25 @@ let toastT;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=fal
 
 /* ---------- boot: sign-in first, then load data and listen for live changes ---------- */
 let RT=null,rtTimer=0;
+/* stored file links point at supabase.co; on the proxy route serve them through the proxy too */
+const sbU=u=>{u=String(u||"");try{const b=SB&&SB.supabaseUrl;return b&&!/\.supabase\.co$/.test(new URL(b).hostname)?u.replace(/^https:\/\/[a-z0-9]+\.supabase\.co(?=\/)/,b.replace(/\/+$/,"")):u}catch(e){return u}};
+/* Supabase is blocked on some networks: try it directly, and if it does not answer in time use the proxy (cfg.proxy) */
+async function pickApiUrl(cfg){
+  const px=String(cfg.proxy||'').replace(/\/+$/,'');if(!px)return cfg.url;
+  const ok=async(u,ms)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u+'/auth/v1/health',{headers:{apikey:cfg.key},signal:c.signal,cache:'no-store'});return r.status<500}catch(e){return false}finally{clearTimeout(t)}};
+  try{if(localStorage.getItem('ziz-route')==='proxy'&&await ok(px,6000))return px}catch(e){}
+  if(await ok(cfg.url,4000)){try{localStorage.setItem('ziz-route','direct')}catch(e){}return cfg.url}
+  try{localStorage.setItem('ziz-route','proxy')}catch(e){}return px;
+}
 async function boot(){
   $('#day').value=day; view=(location.hash.slice(1)||'today');
   const cfg=window.ZIZ_CONFIG||{};
   if(!window.supabase||!cfg.url||!cfg.key||/YOUR_/.test(cfg.url+cfg.key)){showAuth('config');return}
-  SB=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   mode='cloud';showAuth('checking');
+  const apiUrl=await pickApiUrl(cfg);
+  /* same session key on both routes, so switching between direct and proxy keeps people signed in */
+  const ref=(cfg.url.match(/https:\/\/([^.]+)\./)||[])[1]||'ziz';
+  SB=window.supabase.createClient(apiUrl,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:`sb-${ref}-auth-token`}});
   SB.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){showAuth('recover');return}
     if(ev==='SIGNED_OUT'){stopData();showAuth('login');}
@@ -1527,7 +1540,7 @@ function vVisits(){
       <div class="sechead" style="margin:0"><b>🏪 ${esc(x.client)}</b><span class="chip ${R[0]}">${R[1]}</span></div>
       <span class="muted" style="font-size:.88rem">${esc(x.type||'')}${x.area?' · '+esc(x.area):''}${x.person?' · المسؤول: '+esc(x.person):''}${x.phone?` · <a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`:''}</span>
       ${x.note?`<div style="background:var(--accent-soft);border-radius:8px;padding:8px;white-space:pre-line">${esc(x.note)}</div>`:''}
-      ${(x.photos||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${x.photos.map(u=>/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="صورة الزيارة" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`:'').join('')}</div>`:''}
+      ${(x.photos||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${x.photos.map(u=>/^https:\/\//.test(u)?`<a href="${esc(sbU(u))}" target="_blank" rel="noopener"><img src="${esc(sbU(u))}" alt="صورة الزيارة" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`:'').join('')}</div>`:''}
       <span class="muted" style="font-size:.85rem">المندوب <b>${esc(userName(x.user))}</b> · ${esc(x.date)} ${esc(timeOf(x.createdAt))}${x.lat?` · <a href="https://maps.google.com/?q=${num(x.lat)},${num(x.lng)}" target="_blank" rel="noopener">📍 الموقع ↗</a>`:''}${x.follow?` · متابعة ${esc(x.follow)}${x.closed?' ✓':''}`:''}</span>
       ${x.follow&&!x.closed&&can?`<div class="actions"><button type="button" class="sm" data-visdone="${esc(x.id)}">✓ تمت المتابعة</button></div>`:''}</div>`};
   return `<div class="sechead"><h2>زيارات العملاء المحتملين · ${per==='day'?esc(dayLabel(day)):esc(mon)}</h2><span class="actions">${pb('day','يومي')}${pb('month','شهري')}${rep?'':`<select id="visRep" aria-label="المندوب"><option value="">كل المناديب</option>${reps.map(([k,v])=>`<option value="${esc(k)}"${rf===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`}</span></div>

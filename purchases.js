@@ -62,9 +62,9 @@ async function savePurchase(){
     draft.purLines=[{p:'',q:'',pr:''}];draft.purPhoto='';clear(['pu-s','pu-n','pu-x']);skipRestore=true;
     toast(`✓ تسجّلت في دفترة${data.daftraNo?' برقم '+data.daftraNo:''} · ${fmt(data.total)} ر.س`);
   }catch(e){toast(purErr())}finally{purBusy=false;render()}}
-async function purShowPhoto(id){try{const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(error||!data||!data.ok){toast('تعذّر فتح الصورة');return}window.open(data.url,'_blank','noopener')}catch(e){toast('تعذّر فتح الصورة')}}
+async function purShowPhoto(id){try{const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(error||!data||!data.ok){toast('تعذّر فتح الصورة');return}window.open(sbU(data.url),'_blank','noopener')}catch(e){toast('تعذّر فتح الصورة')}}
 async function purPrint(id){const x=byId('purchases',id);if(!x)return;let img='';
-  if(x.photo){try{const {data}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(data&&data.ok)img=data.url}catch(e){}}
+  if(x.photo){try{const {data}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(data&&data.ok)img=sbU(data.url)}catch(e){}}
   const sub=(x.items||[]).reduce((a,i)=>a+num(i.quantity)*num(i.unit_price),0);
   printHTML(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مشتريات ${esc(x.daftraNo||x.id)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}.sub{color:#666}
   table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #bbb;padding:5px 7px;text-align:start}th{background:#f1ece4}td.n{text-align:center}img.inv{max-width:100%;max-height:150mm;border:1px solid #ccc;margin-top:10px}</style></head><body>
