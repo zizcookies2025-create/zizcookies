@@ -24,7 +24,8 @@ function vPurchases(){
   const form=`<section class="sec"><div class="sechead"><h3>🧾 تسجيل فاتورة مشتريات</h3><button type="button" class="sm" data-purlk="1">${purLkBusy?'⏳ جارٍ التحميل من دفترة…':'🔄 تحديث الموردين والأصناف من دفترة'}</button></div>
    <form class="entry card" id="fPur">
     <div class="fld" style="grid-column:1/-1"><label for="pu-img">📷 صورة الفاتورة</label><input id="pu-img" type="file" accept="image/*" capture="environment">
-      ${draft.purPhoto?`<div class="actions" style="margin-top:6px"><img src="${draft.purPhoto}" alt="صورة الفاتورة" style="max-height:160px;border-radius:8px;border:1px solid var(--line)"><button type="button" class="sm ghost" data-purnopic="1">✕ إزالة الصورة</button></div>`:'<small class="muted">صوّر الفاتورة كاملة وواضحة، تنحفظ مع السجل</small>'}</div>
+      ${draft.purPhoto?`<div class="actions" style="margin-top:6px"><img src="${draft.purPhoto}" alt="صورة الفاتورة" style="max-height:160px;border-radius:8px;border:1px solid var(--line)"><button type="button" class="sm" data-purread="1"${purReading?' disabled':''}>🤖 اقرأ الفاتورة مرة ثانية</button><button type="button" class="sm ghost" data-purnopic="1">✕ إزالة الصورة</button></div>`:'<small class="muted">صوّر الفاتورة كاملة وواضحة، وأنا أقرأها وأعبّي البيانات عنك</small>'}</div>
+    ${purReadBox()}
     <div class="fld"><label for="pu-s">المورد</label><select id="pu-s" required><option value="">${PUR_LK?'اختر المورد':'جارٍ تحميل الموردين…'}</option>${sup.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
     <div class="fld"><label for="pu-d">تاريخ الفاتورة</label><input id="pu-d" type="date" value="${esc(day)}"></div>
     <div class="fld"><label for="pu-n">رقم فاتورة المورد</label><input id="pu-n" placeholder="الرقم المكتوب على فاتورته"></div>
@@ -45,7 +46,31 @@ function vPurchases(){
     <span style="font-size:.9rem">${(x.items||[]).map(i=>`${esc(i.item)} × ${fmt(i.quantity)} @ ${fmt(i.unit_price)}`).join('، ')}</span>
     ${x.notes?`<span>📝 ${esc(x.notes)}</span>`:''}
     <div class="actions">${x.photo?`<button type="button" class="sm" data-purpic="${esc(x.id)}">🖼️ صورة الفاتورة</button>`:''}<button type="button" class="sm ghost" data-purprint="${esc(x.id)}">🖨️ PDF</button></div></div>`).join(''):'<p class="muted">ما فيه فواتير مسجّلة من التطبيق في هذا الشهر.</p>'}</section>`}
-async function purPhotoPick(file){if(!file)return;try{const blob=await shrinkPic(file);draft.purPhoto=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});render()}catch(e){toast('تعذّر قراءة الصورة')}}
+async function purPhotoPick(file){if(!file)return;try{const blob=await shrinkPic(file);draft.purPhoto=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});draft.purRead=null;render();purRead()}catch(e){toast('تعذّر قراءة الصورة')}}
+/* read the photo with Claude on the server and fill the form; the person reviews it before anything goes to Daftra */
+let purReading=false;
+async function purRead(){
+  if(purReading||!draft.purPhoto)return;purReading=true;render();
+  try{if(!PUR_LK)await purLookups(false);for(let t=0;!PUR_LK&&t<40;t++)await new Promise(ok=>setTimeout(ok,500));
+    const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'read',photo:draft.purPhoto}});
+    if(error||!data||!data.ok){const e=data&&data.error;toast(e==='no_ai_key'?'القراءة التلقائية تحتاج مفتاح Claude API (المالك يضيفه). عبّي الفاتورة يدويًا':e==='unreadable'?'ما قدرت أقرأ الفاتورة. صوّرها أوضح أو عبّيها يدويًا':'تعذّرت قراءة الفاتورة. عبّيها يدويًا');return}
+    const inv=data.invoice||{},P=PUR_LK?PUR_LK.products:[],disp=p=>p.code?`${p.name} #${p.code}`:p.name;
+    const lines=(inv.items||[]).filter(x=>x.quantity>0).map(x=>{const p=P.find(p=>p.id===x.product_id);return{p:p?disp(p):x.name,q:String(x.quantity),pr:String(x.unit_price),miss:!p}});
+    if(lines.length){draft.purLines=lines;document.querySelectorAll('[id^="pl-"]').forEach(el=>el.removeAttribute('id'))}draft.purIncl=false;const inc=document.getElementById('pu-incl');if(inc)inc.checked=false;
+    const sub=lines.reduce((a,l)=>a+num(l.q)*num(l.pr),0);
+    draft.purRead={supplier:inv.supplier_name||'',supOk:!!inv.supplier_id,total:+inv.total||0,calc:Math.round(sub*1.15*100)/100,miss:lines.filter(l=>l.miss).map(l=>l.p),notes:inv.notes||''};
+    render();
+    const set=(id,v)=>{const el=document.getElementById(id);if(el&&v)el.value=v};
+    set('pu-s',inv.supplier_id?String(inv.supplier_id):'');set('pu-d',/^\d{4}-\d{2}-\d{2}$/.test(inv.date||'')?inv.date:'');set('pu-n',inv.invoice_no||'');
+    toast('✓ قريت الفاتورة. راجع البيانات قبل التسجيل');
+  }catch(e){toast('تعذّرت قراءة الفاتورة. عبّيها يدويًا')}finally{purReading=false;render()}}
+const purReadBox=()=>{const r=draft.purRead;if(purReading)return '<div class="note" style="grid-column:1/-1">⏳ جارٍ قراءة الفاتورة… لحظات</div>';if(!r)return '';
+  const diff=r.total&&Math.abs(r.total-r.calc)>1;
+  return `<div class="note" style="grid-column:1/-1;display:flex;flex-direction:column;gap:4px">🤖 <b>عبّيت البيانات من الصورة. راجعها قبل التسجيل.</b>
+    ${r.supOk?'':`<span>⚠️ المورد «${esc(r.supplier)}» ما لقيته في دفترة. اختره من القائمة.</span>`}
+    ${r.miss.length?`<span>⚠️ أصناف ما لقيتها في دفترة: ${r.miss.map(esc).join('، ')}. اختر الصنف الصحيح من القائمة.</span>`:''}
+    ${r.total?`<span>${diff?'⚠️':'✓'} إجمالي الفاتورة ${fmt(r.total)} ر.س · المحسوب ${fmt(r.calc)} ر.س${diff?' (فيه فرق، راجع الأسعار والكميات)':''}</span>`:''}
+    ${r.notes?`<span>📝 ${esc(r.notes)}</span>`:''}</div>`};
 async function savePurchase(){
   if(purBusy)return;if(!PUR_LK){toast('انتظر تحميل الموردين والأصناف من دفترة');return}
   const supplier_id=val('pu-s');if(!supplier_id){toast('اختر المورد');return}
@@ -59,7 +84,7 @@ async function savePurchase(){
   purBusy=true;render();
   try{const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'create',supplier_id,date:val('pu-d')||day,supplier_no:val('pu-n'),notes:val('pu-x'),items,photo:draft.purPhoto||''}});
     if(error||!data||!data.ok){toast(purErr(data));return}
-    draft.purLines=[{p:'',q:'',pr:''}];draft.purPhoto='';clear(['pu-s','pu-n','pu-x']);skipRestore=true;
+    draft.purLines=[{p:'',q:'',pr:''}];draft.purPhoto='';draft.purRead=null;clear(['pu-s','pu-n','pu-x']);skipRestore=true;
     toast(`✓ تسجّلت في دفترة${data.daftraNo?' برقم '+data.daftraNo:''} · ${fmt(data.total)} ر.س`);
   }catch(e){toast(purErr())}finally{purBusy=false;render()}}
 async function purShowPhoto(id){try{const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(error||!data||!data.ok){toast('تعذّر فتح الصورة');return}window.open(sbU(data.url),'_blank','noopener')}catch(e){toast('تعذّر فتح الصورة')}}
@@ -83,6 +108,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(b.dataset.purlk){purLookups(true);return}
   if(b.dataset.puradd){(draft.purLines=draft.purLines||[]).push({p:'',q:'',pr:''});render();return}
   if(b.dataset.purrm!==undefined){draft.purLines.splice(+b.dataset.purrm,1);if(!draft.purLines.length)draft.purLines=[{p:'',q:'',pr:''}];document.querySelectorAll('[id^="pl-"]').forEach(el=>el.removeAttribute('id'));render();return}
-  if(b.dataset.purnopic){draft.purPhoto='';render();return}
+  if(b.dataset.purnopic){draft.purPhoto='';draft.purRead=null;render();return}
+  if(b.dataset.purread){purRead();return}
   if(b.dataset.purpic){purShowPhoto(b.dataset.purpic);return}
   if(b.dataset.purprint){purPrint(b.dataset.purprint);return}});
