@@ -1,5 +1,5 @@
 // زيزكوكيز · يحفظ واجهة التطبيق ليفتح بسرعة، والبيانات تأتي دائمًا من الخادم
-const CACHE = 'ziz-shell-v14';
+const CACHE = 'ziz-shell-v15';
 
 // الضغط على التنبيه يفتح التطبيق على صفحة الاعتماد
 self.addEventListener('notificationclick', e => {

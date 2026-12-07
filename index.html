@@ -1373,7 +1373,7 @@ function vIssues(){
   <form class="entry card" id="fIssue">
     <div class="lines"><span style="font-weight:600">1. المنتجات المطلوب إنتاجها</span><span class="muted" style="font-size:.82rem">اختر المنتجات من النظام وكمياتها، أو حمّل ملف طلبات اليوم، ويحسب النظام المواد من تركيبة كل منتج (البوكسات تتفكك إلى حبات)</span>${plines}
       <div class="actions"><button type="button" class="sm" id="addIprod">+ إضافة منتج</button><button type="button" class="sm" id="iprodFromOrders">تحميل ملف طلبات ${esc(dayLabel(day))}</button></div>
-      ${R.missing.length?`<div class="note">منتجات بلا تركيبة: ${esc(R.missing.join('، '))}. أضف تركيبتها بالجرام من تبويب الأصناف والمواد.</div>`:''}
+      ${R.missing.length?`<div class="note">منتجات بلا تركيبة: ${esc(R.missing.join('، '))}. أضف تركيبتها بالجرام من <a href="#recipes">وصفات المنتجات</a>.</div>`:''}
       ${R.prods.length?`<span class="muted" style="font-size:.82rem">${R.prods.map(x=>`${esc(x.p.name)}: ${fmt(x.q)} حبة`).join(' · ')} · ${fmt(R.prods.reduce((a,x)=>a+x.traysUp,0))} صينية</span>`:''}</div>
     <div class="fld"><label for="i-r">المستلم</label><input id="i-r" placeholder="خط الإنتاج أو الموظف"></div>
     <div class="fld"><label for="i-n">ملاحظة</label><input id="i-n"></div>
@@ -1743,11 +1743,12 @@ function calcPanel(){
       ${canDo('issues')?`<button type="button" class="sm" id="calcToIssue">صرف المواد</button>`:''}
       <button type="button" class="sm" id="calcLoad">فتح في الحاسبة</button></div></div>
     <span class="muted" style="font-size:.85rem">حوّلها ${esc(personName(c.transferredBy))} · ${when(c.transferredAt)}${appr?` · اعتمدها <b>${esc(personName(c.approvedBy))}</b> · ${when(c.approvedAt)}`:''}${c.excluded?` · ${fmt(c.excluded)} طلب متأخر غير معتمد لم يدخل`:''}</span>
-    ${miss.length?`<div class="note">أصناف بلا تركيبة لم تدخل في حساب المواد: ${esc(miss.join('، '))}</div>`:''}
+    ${miss.length?`<div class="note">أصناف بلا تركيبة لم تدخل في حساب المواد: ${esc(miss.join('، '))}. <a href="#recipes">أضفها من وصفات المنتجات</a></div>`:''}
     <div class="kpis"><div class="kpi"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>
       ${ck?'':`<div class="kpi"><span class="lb">${ic('orders')}الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${fmt(snap.tray)} حبة للصينية</span></div>
       <div class="kpi"><span class="lb">${ic('issue')}وزن المواد</span><span class="v">${kg(totG)} كجم</span></div>`}</div>
     ${ck}
+    ${typeof rcpProdBlock==='function'?rcpProdBlock(c.lines||[],'الإنتاج حسب وصفة كل منتج'):''}
     <h3>الإجمالي</h3>
     ${tbl('<th>الصنف</th><th class="n">الكمية</th><th>الوحدة</th>'+(canEdit?'<th></th>':''),(c.lines||[]).map(l=>`<tr><td>${esc(pName(l.p))}</td><td class="n"><b>${fmt(l.q)}</b></td><td>${isBox(l.p)?'بوكس':'حبة'}</td>${canEdit?`<td><button type="button" class="sm ghost" data-rmcl="${esc(l.p)}">إزالة الصنف</button></td>`:''}</tr>`),`<td>الإجمالي</td><td class="n">${fmt(totQ)}</td><td></td>${canEdit?'<td></td>':''}`,'')}
     <div class="grid2"><section class="sec"><h3>الحبات والصواني</h3>${tbl('<th>نوع الحبة</th><th class="n">الحبات</th><th class="n">الصواني</th><th class="n">الوزن كجم</th>',snap.prods.map(x=>`<tr><td>${esc(pName(x.p))}</td><td class="n">${fmt(x.q)}</td><td class="n"><b>${fmt(x.trays)}</b></td><td class="n">${kg(x.g)}</td></tr>`),snap.prods.length?`<td>الإجمالي</td><td class="n">${fmt(pcs)}</td><td class="n">${fmt(trays)}</td><td class="n">${kg(totG)}</td>`:'','')}</section>
@@ -1764,7 +1765,7 @@ function vCalc(){
   const recipe=x=>x.bom.length?x.bom.map(b=>`${esc(mName(b.m))} ${fmt(b.q)}`).join(' + ')+` = <b>${fmt(x.gp)} جم</b>`:`<span class="chip low">بلا تركيبة</span> <button type="button" class="sm ghost" data-editp="${esc(x.p.id)}" data-goitems="1">أضف التركيبة</button>`;
   return calcPanel()+`<div class="sechead" style="margin-top:10px"><h2>حاسبة الإنتاج</h2><span class="sub">اختر الأصناف وعدد القطع، ويحسب النظام وزن كل مادة بالجرام والكيلو وعدد العبوات</span></div>
   <div class="card actions" style="gap:10px"><div class="lines" style="flex:1;min-width:260px">${lines}<div class="actions"><button type="button" class="sm" id="addCalc">+ إضافة صنف</button><button type="button" class="sm" id="calcFromOrders">تحميل ملف طلبات ${esc(dayLabel(day))}</button><button type="button" class="sm ghost" id="calcClear">مسح</button></div></div></div>
-  ${R.missing.length?`<div class="note">أصناف بلا تركيبة: ${esc(R.missing.join('، '))}. أضف تركيبة القطعة بالجرام من تبويب الأصناف والمواد ليدخل وزنها في الحساب.</div>`:''}
+  ${R.missing.length?`<div class="note">أصناف بلا تركيبة: ${esc(R.missing.join('، '))}. أضف تركيبة القطعة بالجرام من <a href="#recipes">وصفات المنتجات</a> ليدخل وزنها في الحساب.</div>`:''}
   <div class="card actions"><label for="tray" class="muted">عدد الحبات في الصينية</label><input id="tray" type="number" min="1" step="1" style="width:90px" value="${R.T}" inputmode="numeric"><span class="muted" style="font-size:.82rem">يُحفظ للجميع ويُستخدم في حساب الصواني</span></div>
   <div class="kpis big"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}إجمالي الحبات</span><span class="v">${fmt(pieces)}</span><span class="s">بعد تفكيك البوكسات إلى حبات</span></div>
   <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}عدد الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${R.T} حبة للصينية · كل نوع على صوانيه</span></div>

@@ -19,10 +19,10 @@ const rcpHas=p=>(p.contents||[]).length?(p.contents||[]).every(c=>{const b=byId(
 function vRecipes(){
   const all=draft.rcpAll,list=all?sortByName(S.products.filter(p=>!p.inactive)).map(p=>({p,s:0,r:0})):rcpMoving();
   const q=lc(draft.rcpQ||''),shown=list.filter(x=>!q||lc(x.p.name).includes(q)),ed=canDo('items');
-  const done=list.filter(x=>rcpHas(x.p)).length;
+  const done=list.filter(x=>rcpHas(x.p)).length,DL=rcpDayLines(day),PR=calcCompute(DL.lines),todayQ=p=>{const own=DL.lines.find(l=>l.p===p.id);if((p.contents||[]).length)return own?{q:num(own.q),u:"بوكس"}:null;const x=PR.prods.find(y=>y.p.id===p.id);return x?{q:x.q,u:"حبة",g:x.bom}:null};
   const dl=`<datalist id="rcp-mats">${sortByName(S.materials.filter(m=>!m.inactive)).map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist>`;
   const card=x=>{const p=x.p,box=rcpIsBox(p),ok=rcpHas(p);
-    const head=`<div class="sechead" style="margin:0;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(p.name)}</b>${x.s||x.r?`<div class="muted" style="font-size:.82rem">آخر ${RCP_DAYS} يوم: بيع ${fmt(Math.round(x.s))}${x.r?` · مرتجع ${fmt(Math.round(x.r))}`:''}</div>`:''}</div>
+    const head=`<div class="sechead" style="margin:0;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(p.name)}</b>${x.s||x.r?`<div class="muted" style="font-size:.82rem">آخر ${RCP_DAYS} يوم: بيع ${fmt(Math.round(x.s))}${x.r?` · مرتجع ${fmt(Math.round(x.r))}`:''}</div>`:''}${(T=>T?`<div style="font-size:.85rem;font-weight:600;color:var(--accent)">🏭 إنتاج ${esc(dayLabel(day))}: ${fmt(T.q)} ${T.u}${T.g&&T.g.length?` · ${T.g.map(b=>`${esc(mName(b.m))} ${kg(num(b.q)*T.q)} كجم`).join('، ')}`:''}</div>`:'')(todayQ(p))}</div>
       <span class="chip ${ok?'done':'low'}">${ok?'الوصفة مكتملة ✓':'بدون وصفة'}</span></div>`;
     let body;
     if(box){const R=rcpBoxRows(p),pieces=sortByName(S.products.filter(b=>!(b.contents||[]).length&&b.id!==p.id&&!b.inactive));
@@ -44,8 +44,31 @@ function vRecipes(){
   <button type="button" class="sm${all?'':' pri'}" data-rcpall="0">المتحركة آخر ${RCP_DAYS} يوم</button><button type="button" class="sm${all?' pri':''}" data-rcpall="1">كل المنتجات</button>
   <button type="button" class="sm" id="rcpPrint">🖨️ طباعة الوصفات</button></div>
   ${ed?'':'<div class="note info">عرض فقط. تعديل الوصفات للمالك والمدير.</div>'}
+  ${DL.lines.length?`<span class="muted" style="font-size:.82rem">إنتاج ${esc(dayLabel(day))} من: ${esc(DL.src)}</span>`+rcpProdBlock(DL.lines,`إنتاج ${esc(dayLabel(day))} حسب الوصفات`):`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))} (لا حسبة إنتاج ولا طلبات معتمدة). غيّر اليوم من الأعلى لعرض إنتاج يوم آخر.</div>`}
   ${!list.length?`<div class="note info">ما فيه منتجات تحرّكت آخر ${RCP_DAYS} يوم في بيانات التطبيق. اضغط "كل المنتجات" لعرضها كلها.</div>`:''}
   <div class="grid2">${shown.map(card).join('')}</div>`}
+/* ---------- link to daily production: the day's quantities × each recipe ---------- */
+/* the day's production: the transferred production calculation if there is one, otherwise the approved orders file */
+function rcpDayLines(d){const c=typeof calcDoc==='function'&&calcDoc(d);if(c)return {lines:(c.lines||[]).map(l=>({p:l.p,q:String(l.q)})),src:c.status==='approved'?'حسبة الإنتاج المعتمدة':'حسبة الإنتاج (بانتظار الاعتماد)'};
+  const F=orderFile(onDay('orders',d));return {lines:F.rows.map(r=>({p:r.id,q:String(r.q)})),src:F.rows.length?'ملف الطلبات (لم يُحوَّل لحسبة الإنتاج بعد)':''}}
+/* per product: pieces to make today and the grams of each ingredient */
+function rcpProdBlock(lines,title){const R=calcCompute(lines);if(!R.prods.length)return '';
+  const miss=R.prods.filter(x=>!x.bom.length);
+  const card=x=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${x.bom.length?'var(--good)':'var(--warn)'}">
+    <div class="sechead" style="margin:0"><b>${esc(x.p.name)}</b><span class="chip ${x.bom.length?'done':'low'}">${fmt(x.q)} حبة</span></div>
+    ${x.bom.length?tbl('<th>المكوّن</th><th class="n">للحبة</th><th class="n">لإنتاج اليوم</th>',x.bom.map(b=>`<tr><td>${esc(mName(b.m))}</td><td class="n">${fmt(num(b.q))} جم</td><td class="n"><b>${kg(num(b.q)*x.q)}</b> كجم</td></tr>`),`<td>الإجمالي</td><td class="n">${fmt(+x.gp.toFixed(2))} جم</td><td class="n"><b>${kg(x.g)}</b> كجم</td>`,'')
+      :`<span class="muted" style="font-size:.85rem">${pieceType(x.p)?'تُحسب بتركيبة المحل (عجين + هرشي + جالكسي). ':''}ما لها وصفة بالمكونات بعد. <a href="#recipes">أضف وصفتها</a></span>`}</div>`;
+  return `<section class="sec"><div class="sechead"><h3>${title||'الإنتاج حسب الوصفات'}</h3><span class="actions"><span class="sub">${fmt(R.prods.length)} منتج · ${fmt(R.prods.reduce((a,x)=>a+x.q,0))} حبة</span><button type="button" class="sm" data-rcpprod="1">🖨️ ورقة الإنتاج</button></span></div>
+  ${miss.length?`<div class="note">${fmt(miss.length)} منتج بدون وصفة: ${esc(miss.map(x=>x.p.name).join('، '))}. <a href="#recipes">عبّها من وصفات المنتجات</a></div>`:''}
+  <div class="grid2">${R.prods.map(card).join('')}</div></section>`}
+function rcpProdPrint(d){const {lines,src}=rcpDayLines(d),R=calcCompute(lines);if(!R.prods.length){toast('ما فيه إنتاج مسجّل لهذا اليوم');return}
+  const tot=R.mats.reduce((a,m)=>a+m.g,0);
+  printHTML(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة الإنتاج ${esc(d)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}.sub{color:#666}
+  table{width:100%;border-collapse:collapse;margin:6px 0 12px}th,td{border:1px solid #bbb;padding:4px 7px;text-align:start}th{background:#f1ece4}td.n{text-align:center}h2{font-size:13px;margin:12px 0 2px}.x{color:#b3261e;font-weight:700}.chk{width:40px}</style></head><body>
+  ${brandHead('زيزكوكيز · ورقة الإنتاج اليومي',`${esc(dayLabel(d))} · المصدر: ${esc(src)} · طُبع ${esc(new Date().toLocaleString('ar'))}`)}
+  ${R.prods.map(x=>`<h2>${esc(x.p.name)} · ${fmt(x.q)} حبة · ${fmt(x.traysUp)} صينية</h2>${x.bom.length?`<table><tr><th>المكوّن</th><th>للحبة (جم)</th><th>المطلوب (كجم)</th><th class="chk">✓</th></tr>${x.bom.map(b=>`<tr><td>${esc(mName(b.m))}</td><td class="n">${fmt(num(b.q))}</td><td class="n"><b>${kg(num(b.q)*x.q)}</b></td><td></td></tr>`).join('')}</table>`:'<div class="x">بدون وصفة</div>'}`).join('')}
+  <h2>إجمالي المواد لليوم</h2><table><tr><th>المادة</th><th>كجم</th><th>العبوات</th></tr>${R.mats.map(m=>{const M=byId('materials',m.id),pk=M&&num(M.pack);return `<tr><td>${esc(mName(m.id))}</td><td class="n"><b>${kg(m.g)}</b></td><td class="n">${pk?`${fmt(Math.ceil(m.g/pk-1e-9))} ${esc(M.packName||'عبوة')}`:'—'}</td></tr>`}).join('')}<tr><th>الإجمالي</th><th class="n">${kg(tot)}</th><th></th></tr></table>
+  <p class="sub">استلم المواد: ____________ &nbsp; المشرف: ____________</p></body></html>`)}
 /* find the material by name, or add it as a raw material */
 async function rcpMat(name){const n=String(name).trim(),k=lc(n),m=S.materials.find(x=>lc(String(x.name).trim())===k);if(m)return m.id;
   const rec={id:uid(),name:n,kind:'raw',unit:'جرام',opening:0};return await rawPut('materials',rec)?rec.id:null}
@@ -75,6 +98,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const fresh=()=>{document.querySelectorAll('#main [id^="rcp-n-"],#main [id^="rcp-q-"],#main [id^="rcc-"]').forEach(x=>x.removeAttribute('id'));render()};
   if(d.rcpall!==undefined){draft.rcpAll=d.rcpall==='1';render();return}
   if(b.id==='rcpPrint'){rcpPrint();return}
+  if(d.rcpprod){rcpProdPrint(day);return}
   if(d.rcpadd){(draft.rcp[d.rcpadd]||[]).push({n:'',q:''});fresh();const i=draft.rcp[d.rcpadd].length-1,el=document.getElementById(`rcp-n-${d.rcpadd}-${i}`);if(el)el.focus();return}
   if(d.rcprm){const R=draft.rcp[d.rcprm]||[];R.splice(+d.i,1);fresh();return}
   if(d.rccadd){(draft.rcpC[d.rccadd]||[]).push({p:'',n:''});fresh();return}
