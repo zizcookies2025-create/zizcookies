@@ -71,7 +71,7 @@ function rcpStepBar(){const c=calcDoc(day),F=orderFile(onDay('orders',day)),is=o
   else p=`<button type="button" class="pri" id="toCalc"${F.rows.length?'':' disabled'}>تسجيل الإنتاج</button><span class="muted" style="font-size:.82rem">يحوّل الطلبات المعتمدة لحسبة الإنتاج</span>`;
   const s=canDo('issues')?`<button type="button" class="pri" data-rcpissue="1">صرف المواد</button><span class="muted" style="font-size:.82rem">${is.length?`مسجّل اليوم ${fmt(is.length)} إذن صرف · <a href="#issues">عرضها</a>`:'يفتح إذن الصرف معبّأ بإنتاج اليوم'}</span>`
     :`<span class="chip ${is.length?'done':'low'}">${is.length?`${fmt(is.length)} إذن صرف`:'لم تُصرف المواد بعد'}</span>`;
-  return `<div style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0">${box('🏭','الإنتاج',p)}${box('📦','صرف المواد',s)}</div>`}
+  return `<div style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0">${box(ic('orders'),'الإنتاج',p)}${box(ic('issue'),'صرف المواد',s)}</div>`}
 /* the daily production page: what is made today and the ingredients it needs */
 function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),tot=R.mats.reduce((a,m)=>a+m.g,0),pcs=R.prods.reduce((a,x)=>a+x.q,0),trays=R.prods.reduce((a,x)=>a+x.traysUp,0);
   let h=`<div class="sechead"><h2>الإنتاج اليومي · ${esc(dayLabel(day))}</h2><span class="sub">${src?`المصدر: ${esc(src)}`:''}</span></div>`;
