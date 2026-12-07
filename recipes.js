@@ -61,17 +61,29 @@ function rcpProdBlock(lines,title){const R=calcCompute(lines);if(!R.prods.length
   return `<section class="sec"><div class="sechead"><h3>${title||'الإنتاج حسب الوصفات'}</h3><span class="actions"><span class="sub">${fmt(R.prods.length)} منتج · ${fmt(R.prods.reduce((a,x)=>a+x.q,0))} حبة</span><button type="button" class="sm" data-rcpprod="1">🖨️ ورقة الإنتاج</button></span></div>
   ${miss.length?`<div class="note">${fmt(miss.length)} منتج بدون وصفة: ${esc(miss.map(x=>x.p.name).join('، '))}. <a href="#recipes">عبّها من وصفات المنتجات</a></div>`:''}
   <div class="grid2">${R.prods.map(card).join('')}</div></section>`}
+/* two separate steps for the day: 1) record/approve the production, 2) issue the materials */
+function rcpStepBar(){const c=calcDoc(day),F=orderFile(onDay('orders',day)),is=onDay('issues',day);
+  const box=(n,t,body)=>`<div class="card" style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px"><b>${n} ${t}</b>${body}</div>`;
+  let p;
+  if(c&&c.status==='approved')p=`<span class="chip done">الإنتاج معتمد ✓</span>`;
+  else if(!canDo('approve'))p=`<span class="chip ${c?'prog':'low'}">${c?'بانتظار اعتماد الإدارة':'لم يُسجَّل بعد'}</span>`;
+  else if(c)p=`<button type="button" class="pri" id="approveCalc">اعتماد الحسبة</button><span class="muted" style="font-size:.82rem">الحسبة مسجّلة وبانتظار الاعتماد</span>`;
+  else p=`<button type="button" class="pri" id="toCalc"${F.rows.length?'':' disabled'}>تسجيل الإنتاج</button><span class="muted" style="font-size:.82rem">يحوّل الطلبات المعتمدة لحسبة الإنتاج</span>`;
+  const s=canDo('issues')?`<button type="button" class="pri" data-rcpissue="1">صرف المواد</button><span class="muted" style="font-size:.82rem">${is.length?`مسجّل اليوم ${fmt(is.length)} إذن صرف · <a href="#issues">عرضها</a>`:'يفتح إذن الصرف معبّأ بإنتاج اليوم'}</span>`
+    :`<span class="chip ${is.length?'done':'low'}">${is.length?`${fmt(is.length)} إذن صرف`:'لم تُصرف المواد بعد'}</span>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0">${box('🏭','الإنتاج',p)}${box('📦','صرف المواد',s)}</div>`}
 /* the daily production page: what is made today and the ingredients it needs */
 function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),tot=R.mats.reduce((a,m)=>a+m.g,0),pcs=R.prods.reduce((a,x)=>a+x.q,0),trays=R.prods.reduce((a,x)=>a+x.traysUp,0);
   let h=`<div class="sechead"><h2>الإنتاج اليومي · ${esc(dayLabel(day))}</h2><span class="sub">${src?`المصدر: ${esc(src)}`:''}</span></div>`;
   if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد تحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`;
+  h+=rcpStepBar();
   h+=`<div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}المنتجات</span><span class="v">${fmt(R.prods.length)}</span></div>
   <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>
   <div class="kpi" style="--c:var(--s3)"><span class="lb">${ic('orders')}الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${fmt(R.T)} حبة للصينية</span></div>
   <div class="kpi" style="--c:var(--accent)"><span class="lb">${ic('issue')}وزن المكونات</span><span class="v">${kg(tot)} كجم</span></div></div>`;
   h+=rcpProdBlock(lines,'المنتجات ومكونات كل منتج');
   h+=`<section class="sec"><h3>إجمالي المكونات لليوم</h3>${tbl('<th>المكوّن</th><th class="n">كجم</th><th class="n">العبوات</th><th class="n">الرصيد الحالي</th>',R.mats.map(m=>{const M=byId('materials',m.id),pk=M&&num(M.pack);return `<tr><td>${esc(mName(m.id))}</td><td class="n"><b>${kg(m.g)}</b></td><td class="n">${pk?`${fmt(Math.ceil(m.g/pk-1e-9))} ${esc(M.packName||'عبوة')}`:'—'}</td><td class="n">${fmt(materialBalance(m.id))} <span class="muted">${esc(mUnit(m.id))}</span></td></tr>`}),R.mats.length?`<td>الإجمالي</td><td class="n">${kg(tot)}</td><td></td><td></td>`:'','عبّي وصفات المنتجات لتظهر المكونات.')}</section>
-  <div class="actions">${canDo('issues')?'<a class="sm pri" href="#issues" style="padding:6px 12px;border-radius:8px;text-decoration:none">صرف المواد</a>':''}<a class="sm" href="#recipes" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">وصفات المنتجات</a></div>`;
+  <div class="actions"><a class="sm" href="#recipes" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">وصفات المنتجات</a></div>`;
   return h}
 function rcpProdPrint(d){const {lines,src}=rcpDayLines(d),R=calcCompute(lines);if(!R.prods.length){toast('ما فيه إنتاج مسجّل لهذا اليوم');return}
   const tot=R.mats.reduce((a,m)=>a+m.g,0);
@@ -111,6 +123,9 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(d.rcpall!==undefined){draft.rcpAll=d.rcpall==='1';render();return}
   if(b.id==='rcpPrint'){rcpPrint();return}
   if(d.rcpprod){rcpProdPrint(day);return}
+  /* open the issue form already filled with the day's production; the materials are computed from the recipes there */
+  if(d.rcpissue){const L=rcpDayLines(day).lines.filter(l=>l.p&&+l.q>0);if(!L.length){toast('لا يوجد إنتاج مسجّل لهذا اليوم');return}
+    draft.issueProds=L.map(l=>({p:l.p,q:String(l.q)}));reindex('ip');issueFromProds();view='issues';history.replaceState(null,'','#issues');render();window.scrollTo({top:0});toast('تم تحميل إنتاج اليوم في إذن الصرف، راجع الكميات ثم سجّل');return}
   if(d.rcpadd){(draft.rcp[d.rcpadd]||[]).push({n:'',q:''});fresh();const i=draft.rcp[d.rcpadd].length-1,el=document.getElementById(`rcp-n-${d.rcpadd}-${i}`);if(el)el.focus();return}
   if(d.rcprm){const R=draft.rcp[d.rcprm]||[];R.splice(+d.i,1);fresh();return}
   if(d.rccadd){(draft.rcpC[d.rccadd]||[]).push({p:'',n:''});fresh();return}
