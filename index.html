@@ -1631,15 +1631,17 @@ const targetsDoc=()=>S.targets.find(x=>x.id==='t-'+monthKey())||null;
 /* only reps who have at least one sales record appear in targets, sales and collections */
 function repIds(){const m=S.meta.find(x=>x.id==='users');let ids=m&&m.users?Object.keys(m.users).filter(k=>k!=='0'):[];
   if(myRole()==='rep')return ids.filter(k=>k===String((MYPROFILE&&MYPROFILE.rep)||''));
-  const sellers=new Set(S.sales.map(x=>String(x.user||'')));return ids.filter(k=>sellers.has(k))}
+  const sellers=new Set(S.sales.map(x=>String(x.user||''))),T=targetsDoc()||{};Object.entries({...(T.sales||{}),...(T.coll||{})}).forEach(([k,v])=>{if(num(v)>0)sellers.add(k)});return ids.filter(k=>sellers.has(k))}
 /* working week: 6 days, Friday off */
 const isWorkDay=iso=>new Date(iso+'T12:00:00').getDay()!==5;
+const WORK_DAYS_DEFAULT=26;
 function targetStats(){
-  const mk=monthKey(),days=monthDays(day),f=days[0],to=days[days.length-1],t=todayISO();
-  const work=days.filter(isWorkDay),totalDays=work.length;
+  const mk=monthKey(),days=monthDays(day),f=days[0],to=days[days.length-1],t=todayISO(),T=targetsDoc()||{};
+  /* the month's target is spread over its first N working days (default 26); any later non-Friday days are spare */
+  const N=Math.round(num(T.workDays))||WORK_DAYS_DEFAULT,open=days.filter(isWorkDay),work=open.slice(0,N),totalDays=work.length;
   const elapsed=mk<t.slice(0,7)?totalDays:mk>t.slice(0,7)?0:work.filter(d=>d<=t).length,left=Math.max(0,totalDays-elapsed);
-  const s=inRange('sales',f,to),r=inRange('returns',f,to),c=inRange('collections',f,to),T=targetsDoc()||{};
-  return {mk,days,work,totalDays,elapsed,left,s,r,c,T,rows:repIds().map(id=>{const mine=x=>String(x.user||'')===id;
+  const s=inRange('sales',f,to),r=inRange('returns',f,to),c=inRange('collections',f,to);
+  return {mk,days,work,open,N,totalDays,elapsed,left,s,r,c,T,rows:repIds().map(id=>{const mine=x=>String(x.user||'')===id;
     const net=s.filter(mine).reduce((a,x)=>a+gval(x),0)-r.filter(mine).reduce((a,x)=>a+gval(x),0),col=c.filter(mine).reduce((a,x)=>a+num(x.amount),0);
     const onD=x=>mine(x)&&x.date===day;
     const dayNet=s.filter(onD).reduce((a,x)=>a+gval(x),0)-r.filter(onD).reduce((a,x)=>a+gval(x),0),dayCol=c.filter(onD).reduce((a,x)=>a+num(x.amount),0);
@@ -1651,17 +1653,17 @@ function dailyPlan(st){
   const ids=st.rows.map(r=>r.id),mine=x=>ids.includes(String(x.user||''));
   const DTS=st.rows.reduce((a,x)=>a+x.dts,0),DTC=st.rows.reduce((a,x)=>a+x.dtc,0);
   let cT=0,cA=0,cTc=0,cC=0;const t=todayISO();
-  const rows=st.days.map(d=>{const w=isWorkDay(d),on=x=>mine(x)&&x.date===d;
+  const rows=st.days.map(d=>{const w=st.work.includes(d),spare=!w&&isWorkDay(d),on=x=>mine(x)&&x.date===d;
     const a=st.s.filter(on).reduce((q,x)=>q+gval(x),0)-st.r.filter(on).reduce((q,x)=>q+gval(x),0),col=st.c.filter(on).reduce((q,x)=>q+num(x.amount),0);
     if(w){cT+=DTS;cTc+=DTC}cA+=a;cC+=col;
     const future=d>t,diff=cA-cT;
     let wd=d;try{wd=new Date(d+'T12:00:00').toLocaleDateString('ar',{weekday:'short',day:'numeric'})}catch(e){}
-    return `<tr${!w?' style="opacity:.55"':d===day?' style="background:var(--accent-soft)"':''}><td>${esc(wd)}</td><td>${w?'عمل':'<span class="muted">إجازة</span>'}</td>
+    return `<tr${!w?' style="opacity:.55"':d===day?' style="background:var(--accent-soft)"':''}><td>${esc(wd)}</td><td>${w?'عمل':spare?'<span class="muted">احتياط</span>':'<span class="muted">إجازة</span>'}</td>
       <td class="n">${w?fmt(Math.round(DTS)):'—'}</td><td class="n">${future?'<span class="muted">—</span>':fmt(Math.round(a))}</td>
       <td class="n">${fmt(Math.round(cT))}</td><td class="n">${future?'<span class="muted">—</span>':fmt(Math.round(cA))}</td>
       <td class="n">${future||!DTS?'<span class="muted">—</span>':`<span class="chip ${diff>=0?'done':'low'}">${diff>=0?'+':''}${fmt(Math.round(diff))}</span>`}</td>
       <td class="n">${w?fmt(Math.round(DTC)):'—'}</td><td class="n">${future?'<span class="muted">—</span>':fmt(Math.round(col))}</td></tr>`});
-  return `<section class="sec"><div class="sechead"><h3>التوزيع اليومي</h3><span class="sub">${myRole()==='rep'?'هدفك':'مجموع المناديب'} موزّع على ${fmt(st.totalDays)} يوم عمل (6 أيام في الأسبوع، الجمعة إجازة)</span></div>
+  return `<section class="sec"><div class="sechead"><h3>التوزيع اليومي</h3><span class="sub">${myRole()==='rep'?'هدفك':'مجموع المناديب'} موزّع على ${fmt(st.totalDays)} يوم عمل (الجمعة إجازة${st.open.length>st.totalDays?`، وآخر ${fmt(st.open.length-st.totalDays)} يوم احتياط`:''})</span></div>
   ${tbl('<th>اليوم</th><th></th><th class="n">هدف المبيعات اليومي</th><th class="n">المبيعات المحققة</th><th class="n">الهدف التراكمي</th><th class="n">المحقق التراكمي</th><th class="n">الفرق</th><th class="n">هدف التحصيل اليومي</th><th class="n">المحصّل</th>',rows,'','')}</section>`;
 }
 const pctTone=p=>p==null?'':p>=100?'var(--good)':p>=70?'var(--accent)':p>=40?'var(--warn)':'var(--bad)';
@@ -1680,7 +1682,7 @@ function vTargets(){
   const st=targetStats(),edit=canDo('targets'),T=targetsDoc()||{};
   let mlabel=st.mk;try{mlabel=new Date(st.mk+'-15T12:00:00').toLocaleDateString('ar',{month:'long',year:'numeric'})}catch(e){}
   const sum=f=>st.rows.reduce((a,x)=>a+f(x),0),TS=sum(x=>x.ts),TC=sum(x=>x.tc),NS=sum(x=>x.net),NC=sum(x=>x.col);
-  return `<div class="sechead"><h2>الأهداف الشهرية · ${esc(mlabel)}</h2><span class="sub">مضى ${fmt(st.elapsed)} من ${fmt(st.totalDays)} يوم عمل · المتبقي ${fmt(st.left)} يوم عمل · 6 أيام في الأسبوع والجمعة إجازة · المبيعات = صافي شامل الضريبة بعد المرتجعات</span></div>
+  return `<div class="sechead"><h2>الأهداف الشهرية · ${esc(mlabel)}</h2><span class="sub">مضى ${fmt(st.elapsed)} من ${fmt(st.totalDays)} يوم عمل · المتبقي ${fmt(st.left)} يوم عمل · الهدف موزّع على ${fmt(st.totalDays)} يوم والجمعة إجازة · المبيعات = صافي شامل الضريبة بعد المرتجعات</span></div>
   ${myRole()!=='rep'&&(TS||TC)?`<div class="kpis big"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('sales')}إجمالي هدف المبيعات</span><span class="v">${fmt(NS)}</span><span class="s">من ${fmt(TS)}</span>${bar(TS?NS/TS*100:null)}</div>
     <div class="kpi" style="--c:var(--s3)"><span class="lb">${ic('collect')}إجمالي هدف التحصيل</span><span class="v">${fmt(NC)}</span><span class="s">من ${fmt(TC)}</span>${bar(TC?NC/TC*100:null)}</div></div>`:''}
   ${myRole()==='rep'&&!st.rows.length?`<div class="note">حسابك غير مربوط بمندوب في دفترة. اطلب من مدير النظام ربطه من تبويب الصلاحيات.</div>`:''}
@@ -1696,13 +1698,14 @@ function vTargets(){
       <td class="n">${edit?`<input id="tg-c-${esc(x.id)}" type="number" min="0" step="any" value="${x.tc||''}" placeholder="0" style="width:110px" inputmode="decimal">`:fmt(x.tc)}</td>
       <td class="n">${fmt(x.col)}</td><td>${bar(x.pc)}</td><td class="n">${ratioCell(x.col,x.net)}</td></tr>`),
     st.rows.length>1?`<td>الإجمالي</td><td class="n">${fmt(TS)}</td><td class="n">${fmt(Math.round(sum(x=>x.dts)))}</td><td class="n">${fmt(Math.round(sum(x=>x.dayNet)))}</td><td class="n">${fmt(NS)}</td><td>${bar(TS?NS/TS*100:null)}</td><td></td><td></td><td class="n">${fmt(TC)}</td><td class="n">${fmt(NC)}</td><td>${bar(TC?NC/TC*100:null)}</td><td class="n">${ratioCell(NC,NS)}</td>`:'','لا يوجد مناديب.')}
-  ${edit?`<div class="actions"><button type="button" class="pri sm" id="saveTargets">حفظ الأهداف</button>${T.updatedAt?`<span class="muted" style="font-size:.82rem">آخر تعديل ${new Date(T.updatedAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>`:''}</section>
+  ${edit?`<div class="actions"><label style="display:flex;gap:6px;align-items:center">أيام العمل في الشهر <input id="tg-days" type="number" min="1" max="31" step="1" value="${st.N}" style="width:70px" inputmode="numeric"></label><button type="button" class="pri sm" id="saveTargets">حفظ الأهداف</button>${T.updatedAt?`<span class="muted" style="font-size:.82rem">آخر تعديل ${new Date(T.updatedAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>`:''}</section>
   ${st.rows.some(x=>x.ts||x.tc)?dailyPlan(st):''}
-  <div class="note info">الهدف اليومي = الهدف الشهري ÷ أيام العمل (6 أيام في الأسبوع، الجمعة إجازة). نسبة التحصيل من المبيعات =المحصّل ÷ صافي المبيعات شامل الضريبة (أخضر 90% فأكثر، أزرق 60%، برتقالي 30%، أحمر أقل). المتوقع آخر الشهر = المحقق ÷ أيام العمل الماضية × أيام العمل في الشهر. المطلوب يوميًا = المتبقي من الهدف ÷ أيام العمل المتبقية. لتحديد أهداف شهر آخر غيّر "يوم العمل" أعلى الصفحة.</div>`;
+  <div class="note info">الهدف اليومي = الهدف الشهري ÷ أيام العمل المحددة للشهر (الافتراضي 26 يوم، الجمعة إجازة، والأيام الزايدة آخر الشهر احتياط). نسبة التحصيل من المبيعات =المحصّل ÷ صافي المبيعات شامل الضريبة (أخضر 90% فأكثر، أزرق 60%، برتقالي 30%، أحمر أقل). المتوقع آخر الشهر = المحقق ÷ أيام العمل الماضية × أيام العمل في الشهر. المطلوب يوميًا = المتبقي من الهدف ÷ أيام العمل المتبقية. لتحديد أهداف شهر آخر غيّر "يوم العمل" أعلى الصفحة.</div>`;
 }
 async function saveTargets(){const T=targetsDoc()||{id:'t-'+monthKey(),month:monthKey()},sales={...(T.sales||{})},coll={...(T.coll||{})};
   repIds().forEach(id=>{const a=document.getElementById('tg-s-'+id),b=document.getElementById('tg-c-'+id);if(a)sales[id]=num(a.value);if(b)coll[id]=num(b.value)});
-  if(await put('targets',{...T,id:'t-'+monthKey(),month:monthKey(),sales,coll}))toast('تم حفظ الأهداف')}
+  const wd=Math.round(num((document.getElementById('tg-days')||{}).value))||T.workDays||WORK_DAYS_DEFAULT;
+  if(await put('targets',{...T,id:'t-'+monthKey(),month:monthKey(),sales,coll,workDays:Math.min(31,Math.max(1,wd))}))toast('تم حفظ الأهداف')}
 /* ---------- production calculation: the day's approved orders transferred as one document, then approved by production ---------- */
 const calcDoc=d=>S.calcs.find(x=>x.id==='calc-'+d);
 async function transferToCalc(){
