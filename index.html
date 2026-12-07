@@ -220,6 +220,7 @@ body{margin:0;font-size:14px}
 <script src="quality.js"></script>
 <script src="purchases.js"></script>
 <script src="stock.js"></script>
+<script src="rep-alert.js"></script>
 <script>
 const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock'];
 const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[],stock:[]};
@@ -1134,7 +1135,7 @@ async function startData(session){
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
   setTimeout(fixSysOwners,2500);
-  chgReportAlert();setTimeout(deptReportAlert,4000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();fixSysOwners();render()},30*60e3);
+  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -1187,6 +1188,7 @@ function render(){
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
   if(ready)h+=chgReportBanner();
   if(ready&&view!=='team')h+=deptReportBanner();
+  if(ready&&(view==='today'||view==='sales'))h+=repTargetBanner();
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
@@ -1699,7 +1701,7 @@ function vTargets(){
       <td class="n">${fmt(x.col)}</td><td>${bar(x.pc)}</td><td class="n">${ratioCell(x.col,x.net)}</td></tr>`),
     st.rows.length>1?`<td>الإجمالي</td><td class="n">${fmt(TS)}</td><td class="n">${fmt(Math.round(sum(x=>x.dts)))}</td><td class="n">${fmt(Math.round(sum(x=>x.dayNet)))}</td><td class="n">${fmt(NS)}</td><td>${bar(TS?NS/TS*100:null)}</td><td></td><td></td><td class="n">${fmt(TC)}</td><td class="n">${fmt(NC)}</td><td>${bar(TC?NC/TC*100:null)}</td><td class="n">${ratioCell(NC,NS)}</td>`:'','لا يوجد مناديب.')}
   ${edit?`<div class="actions"><label style="display:flex;gap:6px;align-items:center">أيام العمل في الشهر <input id="tg-days" type="number" min="1" max="31" step="1" value="${st.N}" style="width:70px" inputmode="numeric"></label><button type="button" class="pri sm" id="saveTargets">حفظ الأهداف</button>${T.updatedAt?`<span class="muted" style="font-size:.82rem">آخر تعديل ${new Date(T.updatedAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>`:''}</section>
-  ${st.rows.some(x=>x.ts||x.tc)?dailyPlan(st):''}
+  ${repWaButtons(st)}${st.rows.some(x=>x.ts||x.tc)?dailyPlan(st):''}
   <div class="note info">الهدف اليومي = الهدف الشهري ÷ أيام العمل المحددة للشهر (الافتراضي 26 يوم، الجمعة إجازة، والأيام الزايدة آخر الشهر احتياط). نسبة التحصيل من المبيعات =المحصّل ÷ صافي المبيعات شامل الضريبة (أخضر 90% فأكثر، أزرق 60%، برتقالي 30%، أحمر أقل). المتوقع آخر الشهر = المحقق ÷ أيام العمل الماضية × أيام العمل في الشهر. المطلوب يوميًا = المتبقي من الهدف ÷ أيام العمل المتبقية. لتحديد أهداف شهر آخر غيّر "يوم العمل" أعلى الصفحة.</div>`;
 }
 async function saveTargets(){const T=targetsDoc()||{id:'t-'+monthKey(),month:monthKey()},sales={...(T.sales||{})},coll={...(T.coll||{})};
