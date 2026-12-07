@@ -101,6 +101,15 @@ h3{font-family:var(--f-head);font-size:1rem;margin:0;font-weight:600}
 .kpi .lb{color:var(--muted);font-size:.82rem;display:flex;align-items:center;gap:8px;margin-bottom:4px}
 nav a.navcalc{display:inline-flex;align-items:center;gap:6px}
 nav a.navcalc svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#secbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 6px}
+@media (max-width:600px){#secbar button{padding:5px 10px;font-size:.85rem}}
+#secbar::-webkit-scrollbar{display:none}
+#secbar:empty{display:none}
+#secbar button{position:relative;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}
+#secbar button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#secbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#secbar button i.dot{position:absolute;top:2px;inset-inline-end:4px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+nav a.goff{display:none!important}
 .calcres td b{font-size:1.05em}
 .ico{width:32px;height:32px;border-radius:9px;display:inline-grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);flex:none}
 .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -180,7 +189,7 @@ body{margin:0;font-size:14px}
       <button class="sm iconbtn" id="logout" type="button" title="تسجيل الخروج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>خروج</button></span>
     </div>
   </div>
-  <div class="wrap"><nav id="tabs">
+  <div class="wrap"><div id="secbar" aria-label="أقسام النظام"></div><nav id="tabs">
     <a href="#today" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg>ملخص اليوم</a>
     <a href="#tasks" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><path d="M14 8.5h3"/><path d="M8 13l1.5 1.5L12 12"/><path d="M14 13.5h3"/><path d="M8 18h9"/></svg>المهام اليومية<span class="chip prog" id="taskBadge" hidden></span></a>
     <a href="#attendance" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>الحضور والانصراف</a>
@@ -1174,6 +1183,37 @@ function stopData(){if(RT&&SB){SB.removeChannel(RT);RT=null}COLS.forEach(c=>{RAW
 function capture(){const m={};document.querySelectorAll('#main [id]').forEach(el=>{if('value' in el&&el.tagName!=='BUTTON')m[el.id]=el.value});const a=document.activeElement;return{m,focus:a&&a.id&&$('#main').contains(a)?a.id:null}}
 function restore(st){Object.entries(st.m).forEach(([id,v])=>{const el=document.getElementById(id);if(el&&'value' in el&&el.tagName!=='BUTTON'){if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===v))return;el.value=v}});if(st.focus){const el=document.getElementById(st.focus);if(el)el.focus()}}
 
+/* ---------- nav sections: one row of sections, the tabs of the open section under it ---------- */
+const NAV_GROUPS=[
+  {k:'day',t:'اليوم',tabs:['today','tasks','attendance'],i:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
+  {k:'prod',t:'الإنتاج',tabs:['orders','calc','production','issues','recipes','quality'],i:'<path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/>'},
+  {k:'stock',t:'المخزون والمشتريات',tabs:['items','stock','purchases'],i:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'},
+  {k:'sales',t:'المبيعات',tabs:['sales','itemsales','returns','collections','targets','visits','samples'],i:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'},
+  {k:'mkt',t:'التسويق',tabs:['marketing','social'],i:'<path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/>'},
+  {k:'rep',t:'التقارير',tabs:['charts','report'],i:'<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'},
+  {k:'admin',t:'الإدارة',tabs:['changes','team','users','ai','help'],i:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/>'}];
+let navOpen='',navView='';
+function navGroupOf(v){return (NAV_GROUPS.find(g=>g.tabs.includes(v))||NAV_GROUPS[0]).k}
+function navGroups(){
+  const links=[...document.querySelectorAll('#tabs a')],tab=a=>a.getAttribute('href').slice(1);
+  const vis=g=>links.filter(a=>g.tabs.includes(tab(a))&&!a.hidden);
+  const shown=NAV_GROUPS.filter(g=>vis(g).length);
+  const cur=navGroupOf(view);
+  /* moving to another page opens that page's section */
+  if(view!==navView){navOpen=cur;navView=view}
+  if(!shown.some(g=>g.k===navOpen))navOpen=cur;
+  links.forEach(a=>a.classList.toggle('goff',navGroupOf(tab(a))!==navOpen));
+  const bar=document.getElementById('secbar');if(!bar)return;
+  /* one section only: the bar adds nothing */
+  bar.innerHTML=shown.length<2?'':shown.map(g=>{const badge=vis(g).some(a=>[...a.querySelectorAll('.chip')].some(c=>!c.hidden&&c.textContent.trim()&&c.textContent.trim()!=='0'));
+    return `<button type="button" data-navg="${g.k}" aria-pressed="${g.k===navOpen}"${g.k===cur?' aria-current="true"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${g.i}</svg>${g.t}${badge&&g.k!==navOpen?'<i class="dot" aria-label="فيه جديد"></i>':''}</button>`}).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#secbar button[data-navg]');if(!b)return;
+  const g=NAV_GROUPS.find(x=>x.k===b.dataset.navg);if(!g)return;navOpen=g.k;
+  /* open the section on its first tab you can see; if you're already in it just show its tabs */
+  if(navGroupOf(view)===g.k){navGroups();return}
+  const a=[...document.querySelectorAll('#tabs a')].find(x=>g.tabs.includes(x.getAttribute('href').slice(1))&&!x.hidden);
+  if(a)location.hash=a.getAttribute('href');else navGroups()});
+
 /* ---------- render ---------- */
 function render(){
   if(LOCKED)return;
@@ -1182,6 +1222,7 @@ function render(){
   const R=myRole(), ready=mode==='cloud'&&!!MYPROFILE;
   document.querySelectorAll('#tabs a').forEach(a=>{const v=a.getAttribute('href').slice(1);a.hidden=ready?!canTab(v):v==='users';if(v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(ready&&!canTab(view)){const first=[...document.querySelectorAll('#tabs a')].find(a=>!a.hidden);if(first){view=first.getAttribute('href').slice(1);history.replaceState(null,'','#'+view);return render()}}
+  navGroups();
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
   const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases,stock:vStock,recipes:vRecipes,production:vProduction}[view]||vToday;
