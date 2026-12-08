@@ -55,7 +55,8 @@ details.tv summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding-bl
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+/* sticky with a negative top: the logo and day row scroll away, the sections and tabs stay pinned */
+header{position:sticky;top:calc(env(safe-area-inset-top,0px) - var(--toph,0px));z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:14px 10px}
 .acct{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:3px 4px 3px 10px;background:var(--bg)}
 .acct[hidden]{display:none!important}
@@ -1183,6 +1184,9 @@ function stopData(){if(RT&&SB){SB.removeChannel(RT);RT=null}COLS.forEach(c=>{RAW
 function capture(){const m={};document.querySelectorAll('#main [id]').forEach(el=>{if('value' in el&&el.tagName!=='BUTTON')m[el.id]=el.value});const a=document.activeElement;return{m,focus:a&&a.id&&$('#main').contains(a)?a.id:null}}
 function restore(st){Object.entries(st.m).forEach(([id,v])=>{const el=document.getElementById(id);if(el&&'value' in el&&el.tagName!=='BUTTON'){if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===v))return;el.value=v}});if(st.focus){const el=document.getElementById(st.focus);if(el)el.focus()}}
 
+/* keep --toph equal to the height of the header's top row, so only the sections and tabs stay on screen while scrolling */
+(()=>{const t=document.querySelector('header .top');if(!t)return;const set=()=>document.documentElement.style.setProperty('--toph',t.offsetHeight+'px');set();
+  if('ResizeObserver' in window)new ResizeObserver(set).observe(t);else window.addEventListener('resize',set)})();
 /* ---------- nav sections: one row of sections, the tabs of the open section under it ---------- */
 const NAV_GROUPS=[
   {k:'day',t:'اليوم',tabs:['today','tasks','attendance'],i:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
