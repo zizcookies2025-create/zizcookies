@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="زيزكوكيز">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600;700&display=swap">
+<script>try{var s=localStorage.getItem('ziz-skin');if(s)document.documentElement.dataset.skin=s}catch(e){}</script>
 <style>
 /* Layout: sticky header with day picker + tab rail; each tab = entry form card on top, day's ledger table below */
 :root{
@@ -35,6 +36,36 @@
   --accent:#4fbfa6; --accent-ink:#06201a; --accent-soft:#183530;
   --warn:#e0a54a; --warn-soft:#3a2a12; --bad:#f08a82; --bad-soft:#3d1c1a; --good:#6fcf8b; --good-soft:#163222;
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --grid:#2c2c2a; --axis:#383835; color-scheme:dark}
+/* skins: each browser picks a look (skins.js, saved in localStorage "ziz-skin"); mint = the default above */
+:root[data-skin="night"]{
+  --bg:#0d1220; --surface:#161d31; --ink:#eef1f7; --muted:#9aa3b8; --line:#26304a;
+  --accent:#e8c27a; --accent-ink:#0d1220; --accent-soft:#2b2819;
+  --warn:#f2a65a; --warn-soft:#3a2a12; --bad:#f08a82; --bad-soft:#3d1c1a; --good:#6fcf8b; --good-soft:#163222;
+  --f-body:"Tajawal",Tahoma,sans-serif; --f-head:"Tajawal",Tahoma,sans-serif; --r:14px;
+  --s1:#5b9cf0; --s2:#e8c27a; --s3:#4fbfa6; --grid:#232b42; --axis:#323c58; color-scheme:dark}
+:root[data-skin="bakery"]{
+  --bg:#fbf5ec; --surface:#ffffff; --ink:#3a2416; --muted:#7d6553; --line:#ead9c3;
+  --accent:#7a3e1d; --accent-ink:#ffffff; --accent-soft:#f6e7d2;
+  --warn:#9a5806; --warn-soft:#fbefdc; --bad:#b3261e; --bad-soft:#fbe4e2; --good:#1d7536; --good-soft:#e3f3e7;
+  --f-body:"Almarai",Tahoma,sans-serif; --f-head:"Almarai",Tahoma,sans-serif; --r:16px;
+  --s1:#7a3e1d; --s2:#e08a2c; --s3:#4f7d4a; --grid:#efe3d2; --axis:#d9c6ad; color-scheme:light}
+:root[data-skin="bakery"] .brand h1{font-family:"Amiri",serif;font-size:1.6rem;color:var(--accent)}
+:root[data-skin="bold"]{
+  --bg:#f6f6f4; --surface:#ffffff; --ink:#1f1f1f; --muted:#5f5f5f; --line:#e2e2e2;
+  --accent:#c2410c; --accent-ink:#ffffff; --accent-soft:#ffedd5;
+  --warn:#9a5806; --warn-soft:#fbefdc; --bad:#b3261e; --bad-soft:#fbe4e2; --good:#1d7536; --good-soft:#e3f3e7;
+  --f-body:"Cairo",Tahoma,sans-serif; --f-head:"Cairo",Tahoma,sans-serif; --r:12px;
+  --s1:#2563eb; --s2:#f97316; --s3:#16a34a; --grid:#ececec; --axis:#d0d0d0; color-scheme:light}
+:root[data-skin="bold"] header{--surface:#1f1f1f; --bg:#2b2b2b; --ink:#ffffff; --muted:#c9c9c9; --line:#3a3a3a; --accent:#f97316; --accent-ink:#1f1f1f; --accent-soft:#3a2414; background:#1f1f1f; color:#fff}
+:root[data-skin="bold"] .brand h1{font-weight:800}
+#skinMenu{position:absolute;z-index:40;margin-top:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px;min-width:210px}
+#skinMenu[hidden]{display:none}
+#skinMenu button{display:flex;align-items:center;gap:10px;border:none;background:transparent;text-align:start;padding:10px 12px;min-height:44px;width:100%}
+#skinMenu button:hover{background:var(--bg)}
+#skinMenu button[aria-checked="true"]{background:var(--accent-soft);font-weight:700}
+#skinMenu .sk{display:inline-flex;width:34px;height:22px;border-radius:6px;overflow:hidden;border:1px solid rgba(0,0,0,.15);flex:none}
+#skinMenu .sk i{flex:1}
+.skinwrap{position:relative;display:inline-block}
 *{box-sizing:border-box}
 .chart{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:12px 12px 6px}
 .chart svg{display:block;width:100%;min-width:620px;height:auto;font-family:var(--f-body)}
@@ -108,7 +139,7 @@ nav a.navcalc svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #secbar:empty{display:none}
 #secbar button{position:relative;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}
 #secbar button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#secbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#secbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 #secbar button i.dot{position:absolute;top:2px;inset-inline-end:4px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 nav a.goff{display:none!important}
 .calcres td b{font-size:1.05em}
@@ -184,6 +215,7 @@ body{margin:0;font-size:14px}
       <button class="sm" id="nextDay" type="button" aria-label="اليوم التالي">←</button>
       <button class="sm" id="toToday" type="button">اليوم</button>
       <button class="sm iconbtn" id="hardRefresh" type="button" title="تحديث التطبيق لآخر نسخة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>تحديث</button>
+      <span class="skinwrap"><button class="sm iconbtn" id="skinBtn" type="button" aria-haspopup="true" aria-expanded="false" title="شكل النظام"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.6-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>الشكل</button><div id="skinMenu" role="menu" aria-label="شكل النظام" hidden></div></span>
       <button class="sm pri iconbtn" id="installApp" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7"/><path d="M9 11l3 3 3-3"/><path d="M10 18h4"/></svg>تثبيت التطبيق</button>
       <span class="acct" id="acct" hidden><span class="acctico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span><span class="acctname"><b id="acctName"></b><small id="acctRole"></small></span>
       <a class="sm iconbtn permlink" id="permLink" href="#users" hidden title="المستخدمون والصلاحيات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>الصلاحيات</a>
@@ -234,7 +266,7 @@ body{margin:0;font-size:14px}
 <script src="stock.js"></script>
 <script src="rep-alert.js"></script>
 <script src="recipes.js"></script>
-<script src="clients.js"></script>
+<script src="clients.js"></script><script src="skins.js"></script>
 <script>
 const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock'];
 const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[],stock:[]};

@@ -1,0 +1,41 @@
+// زيزكوكيز · شكل النظام: كل متصفح يختار شكله (نعناعي، ليلي ذهبي، مخبز دافئ، جريء)، ويتحفظ في هذا المتصفح فقط
+(function(){
+  const SKINS=[
+    {id:'',   name:'نعناعي',     sw:['#0e6b5a','#f2f4f3','#ffffff']},
+    {id:'night',  name:'ليلي ذهبي',  sw:['#0d1220','#e8c27a','#161d31'], font:'Tajawal:wght@400;500;700;800'},
+    {id:'bakery', name:'مخبز دافئ',  sw:['#7a3e1d','#f2b45c','#fbf5ec'], font:'Almarai:wght@400;700;800&family=Amiri:wght@700'},
+    {id:'bold',   name:'جريء',       sw:['#1f1f1f','#f97316','#f6f6f4'], font:'Cairo:wght@400;600;700;800'}
+  ];
+  const KEY='ziz-skin',root=document.documentElement;
+  const loadFont=s=>{if(!s||!s.font||document.getElementById('skinfont-'+s.id))return;const l=document.createElement('link');l.id='skinfont-'+s.id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+s.font+'&display=swap';document.head.appendChild(l)};
+  const cur=()=>root.dataset.skin||'';
+  function apply(id){
+    const s=SKINS.find(x=>x.id===id)||SKINS[0];
+    if(s.id)root.dataset.skin=s.id;else delete root.dataset.skin;
+    try{if(s.id)localStorage.setItem(KEY,s.id);else localStorage.removeItem(KEY)}catch(e){}
+    loadFont(s);
+    const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',s.sw[0]);
+    paint();
+  }
+  function paint(){
+    const m=document.getElementById('skinMenu');if(!m)return;
+    const c=cur();
+    m.innerHTML=SKINS.map(s=>`<button type="button" role="menuitemradio" aria-checked="${s.id===c}" data-skin="${s.id}"><span class="sk" aria-hidden="true">${s.sw.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${s.name}</button>`).join('');
+  }
+  function toggle(open){
+    const m=document.getElementById('skinMenu'),b=document.getElementById('skinBtn');if(!m||!b)return;
+    const o=open==null?m.hidden:open;m.hidden=!o;b.setAttribute('aria-expanded',String(o));
+    if(o){paint();const f=m.querySelector('[aria-checked="true"]');if(f)f.focus()}
+  }
+  document.addEventListener('click',e=>{
+    const t=e.target;
+    if(t.closest&&t.closest('#skinBtn')){toggle();return}
+    const it=t.closest&&t.closest('#skinMenu button[data-skin]');
+    if(it){apply(it.dataset.skin);toggle(false);document.getElementById('skinBtn')?.focus();return}
+    if(!(t.closest&&t.closest('#skinMenu')))toggle(false);
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('skinMenu');if(m&&!m.hidden){toggle(false);document.getElementById('skinBtn')?.focus()}}});
+  // the inline head script already set data-skin before paint; load its font now
+  loadFont(SKINS.find(x=>x.id===cur()));
+  window.zizSkins={apply,list:SKINS};
+})();
