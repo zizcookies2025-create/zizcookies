@@ -31,14 +31,24 @@ function dcData(){
   return {span,from,to,rows,active,miss,snap:!!snap};
 }
 const dcBucket=c=>!c.last?3:c.ago<=60?1:c.ago<=120?2:3;
-function vDormant(){
-  const D0=dcData(),q=dcKey(draft.dcQ||'').toLowerCase(),rep=draft.dcRep||'',bk=+(draft.dcBk||0),cat=draft.dcCat||'';
+/* per rep (the rep on the client's last invoice): clients without an invoice / all clients, by type */
+function dcRepMatrix(D){const M={},g=u=>M[u]=M[u]||{u,qt:[0,0],shop:[0,0],cafe:[0,0]};
+  D.rows.forEach(c=>{const o=g(c.u||'');o[c.cat][1]++;if(!(c.last&&c.last>=D.from))o[c.cat][0]++});
+  return Object.values(M).map(o=>({...o,n:o.u?userName(o.u):'بدون مندوب (ما لهم فاتورة)',m:o.qt[0]+o.shop[0]+o.cafe[0],a:o.qt[1]+o.shop[1]+o.cafe[1]})).sort((a,b)=>(a.u?0:1)-(b.u?0:1)||b.m-a.m)}
+function dcRepTable(D,rep,cat){const R=dcRepMatrix(D);if(!R.length)return '';
+  const cell=(o,k)=>{const v=o[k],on=rep===(o.u||'-')&&cat===k;return `<td class="n"><button type="button" class="sm${on?' pri':' ghost'}" data-dcrep="${esc(o.u)}" data-dcrcat="${k}" title="عرض العملاء">${v[0]?`<b>${fmt(v[0])}</b>`:'0'}<span class="muted" style="font-size:.78rem"> / ${fmt(v[1])}</span></button></td>`};
+  const T=k=>R.reduce((a,o)=>[a[0]+o[k][0],a[1]+o[k][1]],[0,0]);const tc=k=>{const v=T(k);return `<td class="n"><b>${fmt(v[0])}</b><span class="muted" style="font-size:.78rem"> / ${fmt(v[1])}</span></td>`};
+  return `<section class="sec"><div class="sechead"><h3>تصنيف العملاء حسب المندوب</h3><span class="sub">بدون فاتورة / كل العملاء · المندوب حسب آخر فاتورة للعميل · اضغط أي رقم يطلع لك العملاء</span></div>
+  ${tbl('<th>المندوب</th><th class="n">🍪 قطوف</th><th class="n">🏪 المحلات</th><th class="n">☕ الكافيهات</th><th class="n">الإجمالي</th>',
+    R.map(o=>`<tr><td><button type="button" class="sm${rep===(o.u||'-')&&!cat?' pri':' ghost'}" data-dcrep="${esc(o.u)}" data-dcrcat="">${esc(o.n)}</button></td>${cell(o,'qt')}${cell(o,'shop')}${cell(o,'cafe')}<td class="n"><b>${fmt(o.m)}</b><span class="muted" style="font-size:.78rem"> / ${fmt(o.a)}</span></td></tr>`),
+    `<td>الإجمالي</td>${tc('qt')}${tc('shop')}${tc('cafe')}<td class="n"><b>${fmt(R.reduce((a,o)=>a+o.m,0))}</b><span class="muted" style="font-size:.78rem"> / ${fmt(R.reduce((a,o)=>a+o.a,0))}</span></td>`,'')}</section>`}
+function vDormant(){  const D0=dcData(),q=dcKey(draft.dcQ||'').toLowerCase(),rep=draft.dcRep||'',bk=+(draft.dcBk||0),cat=draft.dcCat||'';
   const ccnt=k=>D0.miss.filter(c=>!k||c.cat===k).length,call=k=>D0.rows.filter(c=>!k||c.cat===k).length;
   const cb=(k,lb,ic)=>`<button type="button" class="sm${cat===k?' pri':''}" data-dccat="${k||'all'}">${ic} ${lb} <b>${fmt(ccnt(k))}</b><span class="muted" style="font-size:.78rem"> / ${fmt(call(k))}</span></button>`;
   const D=cat?{...D0,rows:D0.rows.filter(c=>c.cat===cat),miss:D0.miss.filter(c=>c.cat===cat)}:D0;
   let rows=D.miss;
   if(q)rows=rows.filter(c=>(c.name+' '+c.city+' '+c.phone).toLowerCase().includes(q));
-  if(rep)rows=rows.filter(c=>c.u===rep);
+  if(rep)rows=rows.filter(c=>(c.u||'-')===rep);
   if(bk)rows=rows.filter(c=>dcBucket(c)===bk);
   const cnt=k=>D.miss.filter(c=>dcBucket(c)===k).length;
   const sb=(k,lb)=>`<button type="button" class="sm${D.span===k?' pri':''}" data-dcspan="${k}">${lb}</button>`;
@@ -55,9 +65,10 @@ function vDormant(){
     <button type="button" class="sm" data-dcxlsx="1">⬇ تصدير Excel</button></div>
   <div class="card actions" style="flex-wrap:wrap;gap:8px"><span class="muted">آخر فاتورة:</span>${bb(0,'الكل',D.miss.length)}${bb(1,'خلال شهرين',cnt(1))}${bb(2,'من 2 إلى 4 أشهر',cnt(2))}${bb(3,'أقدم أو ما فيه',cnt(3))}
     <input id="dcQ" type="search" placeholder="بحث بالاسم أو المدينة أو الجوال" value="${esc(draft.dcQ||'')}" style="min-width:220px">
-    ${reps.length?`<select id="dcRep" aria-label="المندوب"><option value="">كل المناديب</option>${reps.map(r=>`<option value="${esc(r.u)}"${rep===r.u?' selected':''}>${esc(r.n)}</option>`).join('')}</select>`:''}</div>
+    ${reps.length?`<select id="dcRep" aria-label="المندوب"><option value="">كل المناديب</option><option value="-"${rep==='-'?' selected':''}>بدون مندوب</option>${reps.map(r=>`<option value="${esc(r.u)}"${rep===r.u?' selected':''}>${esc(r.n)}</option>`).join('')}</select>`:''}</div>
+  ${dcRepTable(D0,rep,cat)}
   ${D.snap||myRole()==='rep'?'':'<div class="note">قائمة عملاء دفترة لسا ما وصلت من المزامنة، فالقائمة الحالية فيها العملاء اللي لهم فواتير في النظام فقط.</div>'}
-  <section class="sec">${body}</section>
+  <section class="sec" id="dcList">${body}</section>
   <p class="muted" style="font-size:.82rem">تُحسب الفواتير من بيانات دفترة المتزامنة في النظام (بدون المرتجعات) حتى اليوم المختار في الشريط فوق. العملاء الموقوفين والعميل النقدي غير محسوبين.</p>`}
 async function dcExport(){
   const D0=dcData(),cat=draft.dcCat||'',D=cat?{...D0,miss:D0.miss.filter(c=>c.cat===cat)}:D0;let X;try{X=await loadXLSX()}catch(e){toast('تعذر تحميل مكتبة Excel');return}
@@ -66,11 +77,18 @@ async function dcExport(){
   D.miss.forEach((c,i)=>aoa.push([i+1,c.name,DC_CATS[c.cat][0],c.city,c.phone,c.last||'لا توجد',c.inv,c.ago==null?'':c.ago,c.u?userName(c.u):'',lab[dcBucket(c)],'']));
   const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:5},{wch:50},{wch:10},{wch:18},{wch:14},{wch:12},{wch:10},{wch:10},{wch:16},{wch:28},{wch:28}];
   const wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};X.utils.book_append_sheet(wb,ws,'بدون فواتير');
+  const R=dcRepMatrix(D0),rs=[[`تصنيف العملاء حسب المندوب · آخر ${D.span} يوم (${D.from} إلى ${D.to})`],['بدون فاتورة من كل العملاء · المندوب حسب آخر فاتورة'],[],['المندوب','قطوف بدون فاتورة','قطوف الكل','المحلات بدون فاتورة','المحلات الكل','الكافيهات بدون فاتورة','الكافيهات الكل','الإجمالي بدون فاتورة','الإجمالي الكل']];
+  R.forEach(o=>rs.push([o.n,o.qt[0],o.qt[1],o.shop[0],o.shop[1],o.cafe[0],o.cafe[1],o.m,o.a]));
+  rs.push(['الإجمالي',...[1,2,3,4,5,6,7,8].map(i=>rs.slice(4).reduce((s,r)=>s+r[i],0))]);
+  const ws2=X.utils.aoa_to_sheet(rs);ws2['!cols']=[{wch:30},...Array(8).fill({wch:14})];X.utils.book_append_sheet(wb,ws2,'حسب المندوب');
   X.writeFile(wb,`عملاء-بدون-فواتير${cat?'-'+DC_CATS[cat][0]:''}-${D.to}.xlsx`)}
+/* render keeps typed form values by id, so put the chosen rep back after a button changed it */
+function dcSyncRep(){const s=document.getElementById('dcRep');if(s)s.value=draft.dcRep||''}
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='dcQ'){draft.dcQ=t.value;clearTimeout(window._dcT);window._dcT=setTimeout(()=>{render();const el=document.getElementById('dcQ');if(el){el.focus();const n=el.value.length;el.setSelectionRange(n,n)}},300)}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='dcRep'){draft.dcRep=t.value;render()}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.dcspan){draft.dcSpan=+d.dcspan;render();return}
-  if(d.dccat){draft.dcCat=d.dccat==='all'?'':d.dccat;draft.dcRep='';render();return}
+  if(d.dccat){draft.dcCat=d.dccat==='all'?'':d.dccat;draft.dcRep='';render();dcSyncRep();return}
+  if(d.dcrep!==undefined){draft.dcRep=d.dcrep||'-';draft.dcCat=d.dcrcat||'';render();dcSyncRep();setTimeout(()=>document.getElementById('dcList')?.scrollIntoView({behavior:'smooth'}),50);return}
   if(d.dcbk!==undefined){draft.dcBk=+d.dcbk;render();return}
   if(d.dcxlsx){dcExport();return}});
