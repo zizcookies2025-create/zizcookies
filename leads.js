@@ -10,20 +10,23 @@ const ldKey=s=>String(s||'').replace(/\s+/g,' ').trim();
 /* 05xxxxxxxx / 5xxxxxxxx / +9665… → 9665xxxxxxxx for wa.me */
 function ldIntl(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='966'+d.slice(1);else if(d.length===9&&d.startsWith('5'))d='966'+d;return d.length>=11?d:''}
 const ldMine=x=>x.owner===ME;
+/* what we offer each customer type */
+const LD_OFFER={cafe:'الكوكيز بأنواعه والكوكيز المجمّد',roast:'الكوكيز بأنواعه والكوكيز المجمّد',shop:'جميع أصنافنا من الكوكيز والبيتفور والحلويات',market:'جميع أصنافنا من الكوكيز والبيتفور والحلويات',hotel:'كوكيز التوزيعات والضيافة',office:'كوكيز التوزيعات والضيافة',other:'الكوكيز بأنواعه والبيتفور الفاخر'};
 function ldMsg(x,kind){
   const un=ME?userName(ME):'',who=un&&un!==ME&&un!=='غير محدد'?un:'فريق المبيعات',t=LD_TYPES[x.type]||'محلكم',n=ldKey(x.name);
   if(x.msg&&kind!=='call')return x.msg;
-  if(kind==='call')return `السلام عليكم، معك ${who} من زيزكوكيز ZIZCOOKIES، مصنع كوكيز وبيتفور.\nأكلم ${n}؟ عندنا كوكيز وبيتفور طازج بأسعار الجملة، يناسب ${t}، ونوصّل لكم.\nأقدر أرسل لكم عينة تتذوقونها؟ ومتى الوقت المناسب أمرّ عليكم؟\nللطلب والاستفسار: ${LD_PHONE}`;
-  return `السلام عليكم ${n} 🌷\nمعك ${who} من زيزكوكيز ZIZCOOKIES، مصنع كوكيز وبيتفور.\nنوفّر لـ${t} كوكيز طازج: بوكس كلاسيك، ميكس، بايتس، وبيتفور فاخر، بأسعار الجملة مع التوصيل.\nيسعدنا نرسل لكم عينة للتذوق 🍪\nللطلب والاستفسار واتساب أو اتصال: ${LD_PHONE}`;
+  const off=LD_OFFER[x.type]||LD_OFFER.other;
+  if(kind==='call')return `السلام عليكم، معك ${who} من مصنع إمداد الحلوى للحلويات.\nأكلم ${n}؟ نوفّر لكم ${off} بأسعار الجملة، ونوصّل لكم.\nأقدر أرسل لكم عينة تتذوقونها؟ ومتى الوقت المناسب أمرّ عليكم؟\nللطلب والاستفسار: ${LD_PHONE}`;
+  return `السلام عليكم ${n} 🌷\nمعك ${who} من مصنع إمداد الحلوى للحلويات.\nنوفّر لكم ${off}، بأسعار الجملة مع التوصيل.\nيسعدنا نرسل لكم عينة للتذوق 🍪\nللطلب والاستفسار واتساب أو اتصال: ${LD_PHONE}`;
 }
 const LD_BIO={
-  insta:['انستقرام','زيزكوكيز ZIZCOOKIES 🍪\nكوكيز وبيتفور طازج يومياً\nجملة وتجزئة · توصيل · عينات للمحلات والكافيهات\n📞 واتساب واتصال: '+LD_PHONE+'\nwa.me/'+LD_WA],
+  insta:['انستقرام','مصنع إمداد الحلوى للحلويات 🍪\nكوكيز وبيتفور طازج يومياً\nجملة وتجزئة · توصيل · عينات للمحلات والكافيهات\n📞 واتساب واتصال: '+LD_PHONE+'\nwa.me/'+LD_WA],
   tiktok:['تيك توك','كوكيز وبيتفور طازج 🍪 جملة وتجزئة\nللطلب: '+LD_PHONE],
-  snap:['سناب شات','زيزكوكيز 🍪 كوكيز وبيتفور طازج\nللطلب واتساب: '+LD_PHONE],
-  x:['إكس (تويتر)','زيزكوكيز ZIZCOOKIES · مصنع كوكيز وبيتفور 🍪 جملة للمحلات والكافيهات وتجزئة · توصيل · للطلب: '+LD_PHONE+' · wa.me/'+LD_WA],
-  gbp:['قوقل (الملف التجاري)','زيزكوكيز ZIZCOOKIES مصنع كوكيز وبيتفور. نخبز يومياً بوكس الكلاسيك والميكس والبايتس والبيتفور الفاخر، ونورّد بالجملة للمحلات والكافيهات والسوبرماركت مع التوصيل، ونستقبل طلبات التجزئة والمناسبات. للطلب والاستفسار: '+LD_PHONE],
-  wab:['واتساب للأعمال','زيزكوكيز ZIZCOOKIES 🍪 كوكيز وبيتفور طازج · جملة وتجزئة · توصيل. أرسل لنا طلبك هنا أو اتصل: '+LD_PHONE],
-  sig:['توقيع الإيميل','زيزكوكيز ZIZCOOKIES · مصنع كوكيز وبيتفور\nواتساب واتصال: '+LD_PHONE+' · wa.me/'+LD_WA]
+  snap:['سناب شات','مصنع إمداد الحلوى للحلويات 🍪 كوكيز وبيتفور طازج\nللطلب واتساب: '+LD_PHONE],
+  x:['إكس (تويتر)','مصنع إمداد الحلوى للحلويات 🍪 جملة للمحلات والكافيهات وتجزئة · توصيل · للطلب: '+LD_PHONE+' · wa.me/'+LD_WA],
+  gbp:['قوقل (الملف التجاري)','مصنع إمداد الحلوى للحلويات. نخبز يومياً بوكس الكلاسيك والميكس والبايتس والبيتفور الفاخر، ونورّد بالجملة للمحلات والكافيهات والسوبرماركت مع التوصيل، ونستقبل طلبات التجزئة والمناسبات. للطلب والاستفسار: '+LD_PHONE],
+  wab:['واتساب للأعمال','مصنع إمداد الحلوى للحلويات 🍪 كوكيز وبيتفور طازج · جملة وتجزئة · توصيل. أرسل لنا طلبك هنا أو اتصل: '+LD_PHONE],
+  sig:['توقيع الإيميل','مصنع إمداد الحلوى للحلويات\nواتساب واتصال: '+LD_PHONE+' · wa.me/'+LD_WA]
 };
 /* quick searches in the sources; the rep opens them and adds the shops found */
 function ldSources(){const c=ldKey(draft.ldCity||'جدة'),Q=['كافيهات','محلات حلويات','سوبرماركت','محامص','فنادق','مطاعم'];
@@ -119,13 +122,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
     if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank','noopener');
     else window.open('https://web.whatsapp.com/send'+q,'zizwa');return ldLog(x,'واتساب')}
   if(b.dataset.ldsend==='call'){ldCopy(ldMsg(x,'call'));location.href='tel:'+String(x.phone).replace(/[^\d+]/g,'');return ldLog(x,'اتصال')}
-  if(b.dataset.ldsend==='mail'){location.href='mailto:'+encodeURIComponent(x.email)+'?subject='+encodeURIComponent('زيزكوكيز ZIZCOOKIES · كوكيز وبيتفور لـ'+x.name)+'&body='+encodeURIComponent(msg);return ldLog(x,'إيميل')}
+  if(b.dataset.ldsend==='mail'){location.href='mailto:'+encodeURIComponent(x.email)+'?subject='+encodeURIComponent('مصنع إمداد الحلوى للحلويات · كوكيز وبيتفور لـ '+x.name)+'&body='+encodeURIComponent(msg);return ldLog(x,'إيميل')}
   if(b.dataset.ldcopy==='call')return ldCopy(ldMsg(x,'call'));
   if(b.dataset.ldsave){const g=k=>{const el=document.getElementById('ld-'+k+'-'+x.id);return el?el.value:undefined};
     const o={...x,status:g('st')||x.status,phone:ldKey(g('ph')),email:ldKey(g('em')),insta:ldKey(g('ig')),notes:g('nt')||''};const m=g('msg');if(m!=null&&m.trim()!==ldMsg({...x,msg:''},'wa').trim())o.msg=m;else delete o.msg;
     if(await put('leads',o,{flow:true}))toast('تم الحفظ');return}
   if(b.dataset.ldai){b.disabled=true;b.textContent='✨ جارٍ الكتابة…';
-    const ask=`اكتب رسالة واتساب قصيرة (5 أسطر كحد أقصى) بلهجة سعودية مهذبة من مندوب زيزكوكيز (مصنع كوكيز وبيتفور: بوكس كلاسيك، ميكس، بايتس، بيتفور فاخر، بأسعار الجملة مع التوصيل) لعميل جديد محتمل.\nالعميل: ${x.name}\nالنوع: ${LD_TYPES[x.type]||''}\nالمدينة: ${x.city||''}\nملاحظات: ${x.notes||'—'}\nاسم المندوب: ${userName(ME)}\nاعرض عينة للتذوق، واختم برقم التواصل ${LD_PHONE} كما هو. لا تعد بأسعار أو خصومات محددة. اكتب نص الرسالة فقط.`;
+    const ask=`اكتب رسالة واتساب قصيرة (5 أسطر كحد أقصى) بلهجة سعودية مهذبة من مندوب مصنع إمداد الحلوى للحلويات لعميل جديد محتمل. نوفّر لهذا العميل: ${LD_OFFER[x.type]||LD_OFFER.other}، بأسعار الجملة مع التوصيل.\nالعميل: ${x.name}\nالنوع: ${LD_TYPES[x.type]||''}\nالمدينة: ${x.city||''}\nملاحظات: ${x.notes||'—'}\nاسم المندوب: ${userName(ME)}\nاعرض عينة للتذوق، واختم برقم التواصل ${LD_PHONE} كما هو. لا تعد بأسعار أو خصومات محددة. اكتب نص الرسالة فقط.`;
     try{const {data,error}=await SB.functions.invoke('ai-team',{body:{mode:'ask',dept:'sales',messages:[{role:'user',content:ask}]}});
       if(error||!data||!data.ok||!data.text){toast('تعذر توليد الرسالة، استخدم النص الجاهز')}
       else{let t=String(data.text).trim();if(!t.includes(LD_PHONE))t+='\nللطلب والاستفسار: '+LD_PHONE;const el=document.getElementById('ld-msg-'+x.id);if(el)el.value=t;toast('جاهزة. راجعها واضغط حفظ أو أرسلها')}}
