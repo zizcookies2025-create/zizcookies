@@ -16,12 +16,10 @@ const rcpIsBox=p=>!!(draft.rcpBox&&draft.rcpBox[p.id]!=null?draft.rcpBox[p.id]:(
 function rcpRows(p){const D=draft.rcp=draft.rcp||{};if(!D[p.id])D[p.id]=(p.bom||[]).filter(b=>b.m).map(b=>({n:mName(b.m),q:String(b.q)}));if(!D[p.id].length)D[p.id].push({n:'',q:''});return D[p.id]}
 function rcpBoxRows(p){const D=draft.rcpC=draft.rcpC||{};if(!D[p.id])D[p.id]=(p.contents||[]).filter(c=>c.p).map(c=>({p:c.p,n:String(c.n)}));if(!D[p.id].length)D[p.id].push({p:'',n:''});return D[p.id]}
 const rcpHas=p=>(p.contents||[]).length?(p.contents||[]).every(c=>{const b=byId('products',c.p);return b&&(b.bom||[]).length}):(p.bom||[]).length>0;
-function vRecipes(){
-  const all=draft.rcpAll,list=all?sortByName(S.products.filter(p=>!p.inactive)).map(p=>({p,s:0,r:0})):rcpMoving();
-  const q=lc(draft.rcpQ||''),shown=list.filter(x=>!q||lc(x.p.name).includes(q)),ed=canDo('items');
-  const done=list.filter(x=>rcpHas(x.p)).length;
-  const dl=`<datalist id="rcp-mats">${sortByName(S.materials.filter(m=>!m.inactive)).map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist>`;
-  const card=x=>{const p=x.p,box=rcpIsBox(p),ok=rcpHas(p);
+/* the materials list the ingredient inputs suggest from (needed once on any page that shows a recipe card) */
+const rcpMatsList=()=>`<datalist id="rcp-mats">${sortByName(S.materials.filter(m=>!m.inactive)).map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist>`;
+/* one product's recipe editor: grams per piece, or the pieces inside a box. Used on the recipes page and the items page */
+function rcpCard(x){const ed=canDo('items'),p=x.p,box=rcpIsBox(p),ok=rcpHas(p);
     const head=`<div class="sechead" style="margin:0;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(p.name)}</b>${x.s||x.r?`<div class="muted" style="font-size:.82rem">آخر ${RCP_DAYS} يوم: بيع ${fmt(Math.round(x.s))}${x.r?` · مرتجع ${fmt(Math.round(x.r))}`:''}</div>`:''}</div>
       <span class="chip ${ok?'done':'low'}">${ok?'الوصفة مكتملة ✓':'بدون وصفة'}</span></div>`;
     let body;
@@ -35,7 +33,12 @@ function vRecipes(){
       <div class="actions" style="justify-content:space-between"><span class="muted" style="font-size:.85rem">الوزن الكلي: <b>${fmt(+tot.toFixed(2))} جم</b></span>
       ${ed?`<span class="actions"><button type="button" class="sm" data-rcpadd="${esc(p.id)}">+ مكوّن</button><button type="button" class="sm pri" data-rcpsave="${esc(p.id)}">حفظ الوصفة</button><button type="button" class="sm ghost" data-rcpmode="${esc(p.id)}" data-box="1">بوكس من حبات؟</button></span>`:''}</div>
       ${!(p.bom||[]).length&&typeof pieceType==='function'&&pieceType(p)?`<span class="muted" style="font-size:.8rem">ملاحظة: قسم "الكلاسيك والشوكلت" في حاسبة الإنتاج يحسب العجين والهرشي والجالكسي من تركيبة المحل. الوصفة هنا تضيف وزن كل مكوّن في جدول "المواد المطلوبة".</span>`:''}`}
-    return `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-inline-start:4px solid ${ok?'var(--good)':'var(--warn)'}">${head}${body}</div>`};
+    return `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-inline-start:4px solid ${ok?'var(--good)':'var(--warn)'}">${head}${body}</div>`}
+function vRecipes(){
+  const all=draft.rcpAll,list=all?sortByName(S.products.filter(p=>!p.inactive)).map(p=>({p,s:0,r:0})):rcpMoving();
+  const q=lc(draft.rcpQ||''),shown=list.filter(x=>!q||lc(x.p.name).includes(q));
+  const done=list.filter(x=>rcpHas(x.p)).length,ed=canDo('items');
+  const dl=rcpMatsList(),card=rcpCard;
   return `${dl}<div class="sechead"><h2>وصفات المنتجات</h2><span class="sub">${all?'كل المنتجات النشطة':`المنتجات اللي تحرّكت آخر ${RCP_DAYS} يوم (${esc(rcpFrom())} إلى ${esc(todayISO())})`}</span></div>
   <div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}المنتجات</span><span class="v">${fmt(list.length)}</span></div>
   <div class="kpi" style="--c:var(--good)"><span class="lb">${ic('orders')}وصفتها مكتملة</span><span class="v">${fmt(done)}</span></div>
