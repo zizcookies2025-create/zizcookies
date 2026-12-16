@@ -1709,15 +1709,20 @@ function cookieSummary(lines){const T=traySize(),R=ckRecipe(),t={classic:{q:0,f:
     parts.forEach(([bp,n])=>{const k=pieceType(bp);if(!k||!n)return;const sz=pieceSize(bp);t[k].q+=n;t[k].f+=n*sz/50;t[k].sizes[sz]=(t[k].sizes[sz]||0)+n})});
   const ing={d:0,c:0,g:0,h:0};Object.keys(t).forEach(k=>{t[k].trays=Math.ceil(t[k].q/T-1e-9);CK_ING.forEach(([i])=>{const g=t[k].f*num(R[k][i]);t[k][i]=g;ing[i]+=g})});
   return {t,ing,T,R,pieces:t.classic.q+t.choc.q,trays:t.classic.trays+t.choc.trays}}
+/* trays split into full trays + the pieces left over that don't fill a tray */
+const trayFull=(q,T)=>Math.floor(q/T+1e-9),trayRem=(q,T)=>q-trayFull(q,T)*T;
+function trayTxt(q,T){const f=trayFull(q,T),r=trayRem(q,T);
+  return f&&r?`${fmt(f)} صينية كاملة + ${fmt(r)} حبة`:f?`${fmt(f)} صينية كاملة`:r?`${fmt(r)} حبة (أقل من صينية)`:'—'}
 function cookieBlock(lines,editable){const C=cookieSummary(lines);if(!C.pieces)return '';
+  const ks=Object.keys(CK_TYPES),full=ks.reduce((a,k)=>a+trayFull(C.t[k].q,C.T),0),part=ks.filter(k=>trayRem(C.t[k].q,C.T)>0);
   const sizes=k=>{const e=Object.entries(C.t[k].sizes);return e.length>1||(e[0]&&+e[0][0]!==50)?e.map(([s,n])=>`${fmt(n)} × ${fmt(s)}جم`).join(' · '):''};
   const pk=i=>CK_PACK[i]?` · ${fmt(Math.ceil(C.ing[i]/CK_PACK[i].w-1e-9))} ${CK_PACK[i].n} (${fmt(CK_PACK[i].w)} جم)`:'';
   return `<section class="sec"><h3>الكلاسيك والشوكلت</h3>
-  <div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}حبات الكلاسيك</span><span class="v">${fmt(C.t.classic.q)}</span><span class="s">${fmt(C.t.classic.trays)} صينية${sizes('classic')?' · '+sizes('classic'):''}</span></div>
-    <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}حبات الشوكلت</span><span class="v">${fmt(C.t.choc.q)}</span><span class="s">${fmt(C.t.choc.trays)} صينية${sizes('choc')?' · '+sizes('choc'):''}</span></div>
-    <div class="kpi" style="--c:var(--s3)"><span class="lb">${ic('orders')}عدد الصواني</span><span class="v">${fmt(C.trays)}</span><span class="s">${fmt(C.T)} حبة للصينية · كل نوع على صوانيه</span></div></div>
+  <div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}حبات الكلاسيك</span><span class="v">${fmt(C.t.classic.q)}</span><span class="s">${trayTxt(C.t.classic.q,C.T)}${sizes('classic')?' · '+sizes('classic'):''}</span></div>
+    <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}حبات الشوكلت</span><span class="v">${fmt(C.t.choc.q)}</span><span class="s">${trayTxt(C.t.choc.q,C.T)}${sizes('choc')?' · '+sizes('choc'):''}</span></div>
+    <div class="kpi" style="--c:var(--s3)"><span class="lb">${ic('orders')}عدد الصواني</span><span class="v">${fmt(C.trays)}</span><span class="s">${fmt(full)} كاملة${part.length?` + ${fmt(part.length)} ناقصة (${part.map(k=>`${CK_TYPES[k]} ${fmt(trayRem(C.t[k].q,C.T))} حبة`).join('، ')})`:''} · ${fmt(C.T)} حبة للصينية</span></div></div>
   <div class="kpis">${CK_ING.map(([i,n])=>`<div class="kpi" style="--c:var(--accent)"><span class="lb">${ic('issue')}وزن ${n}</span><span class="v">${kg(C.ing[i])} كجم</span><span class="s">${fmt(Math.round(C.ing[i]))} جم${pk(i)}</span></div>`).join('')}</div>
-  ${tbl('<th>النوع</th><th class="n">الحبات</th><th class="n">الصواني</th>'+CK_ING.map(([,n])=>`<th class="n">${n} كجم</th>`).join(''),Object.keys(CK_TYPES).filter(k=>C.t[k].q).map(k=>`<tr><td><b>${CK_TYPES[k]}</b></td><td class="n">${fmt(C.t[k].q)}</td><td class="n">${fmt(C.t[k].trays)}</td>${CK_ING.map(([i])=>`<td class="n">${kg(C.t[k][i])}</td>`).join('')}</tr>`),`<td>الإجمالي</td><td class="n">${fmt(C.pieces)}</td><td class="n">${fmt(C.trays)}</td>${CK_ING.map(([i])=>`<td class="n">${kg(C.ing[i])}</td>`).join('')}`,'')}
+  ${tbl('<th>النوع</th><th class="n">الحبات</th><th class="n">الصواني</th><th class="n">صواني كاملة</th><th class="n">حبات أقل من صينية</th>'+CK_ING.map(([,n])=>`<th class="n">${n} كجم</th>`).join(''),Object.keys(CK_TYPES).filter(k=>C.t[k].q).map(k=>`<tr><td><b>${CK_TYPES[k]}</b></td><td class="n">${fmt(C.t[k].q)}</td><td class="n">${fmt(C.t[k].trays)}</td><td class="n">${fmt(trayFull(C.t[k].q,C.T))}</td><td class="n">${trayRem(C.t[k].q,C.T)?`<b>${fmt(trayRem(C.t[k].q,C.T))}</b>`:'—'}</td>${CK_ING.map(([i])=>`<td class="n">${kg(C.t[k][i])}</td>`).join('')}</tr>`),`<td>الإجمالي</td><td class="n">${fmt(C.pieces)}</td><td class="n">${fmt(C.trays)}</td><td class="n">${fmt(full)}</td><td class="n">${fmt(ks.reduce((a,k)=>a+trayRem(C.t[k].q,C.T),0))}</td>${CK_ING.map(([i])=>`<td class="n">${kg(C.ing[i])}</td>`).join('')}`,'')}
   <span class="muted" style="font-size:.82rem">تركيبة حبة 50 جرام: ${Object.keys(CK_TYPES).map(k=>`${CK_TYPES[k]}: ${CK_ING.map(([i,n])=>`${n.replace('ال','')} ${fmt(C.R[k][i])}`).join(' + ')} جم`).join(' · ')}. الحبات الأكبر أو الأصغر تُحسب بنسبة وزنها.</span>
   ${editable?`<details><summary class="muted" style="cursor:pointer">تعديل التركيبة</summary><div class="actions" style="margin-top:8px;flex-wrap:wrap">${Object.keys(CK_TYPES).map(k=>`<b style="min-width:50px">${CK_TYPES[k]}</b>${CK_ING.map(([i,n])=>`<label class="muted" style="font-size:.85rem">${n.replace('ال','')} <input id="rc-${k}-${i}" type="number" min="0" step="any" value="${C.R[k][i]}" style="width:70px" inputmode="decimal"> جم</label>`).join('')}`).join('<span style="flex-basis:100%"></span>')}<button type="button" class="sm pri" id="saveRecipe">حفظ التركيبة</button></div></details>`:''}
   </section>`}
@@ -1839,9 +1844,8 @@ function calcPanel(){
       <button type="button" class="sm" id="calcLoad">فتح في الحاسبة</button></div></div>
     <span class="muted" style="font-size:.85rem">حوّلها ${esc(personName(c.transferredBy))} · ${when(c.transferredAt)}${appr?` · اعتمدها <b>${esc(personName(c.approvedBy))}</b> · ${when(c.approvedAt)}`:''}${c.excluded?` · ${fmt(c.excluded)} طلب متأخر غير معتمد لم يدخل`:''}</span>
     ${miss.length?`<div class="note">أصناف بلا تركيبة لم تدخل في حساب المواد: ${esc(miss.join('، '))}. <a href="#recipes">أضفها من وصفات المنتجات</a></div>`:''}
-    <div class="kpis"><div class="kpi"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>
-      ${ck?'':`<div class="kpi"><span class="lb">${ic('orders')}الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${fmt(snap.tray)} حبة للصينية</span></div>
-      <div class="kpi"><span class="lb">${ic('issue')}وزن المواد</span><span class="v">${kg(totG)} كجم</span></div>`}</div>
+    ${ck?'':`<div class="kpis"><div class="kpi"><span class="lb">${ic('orders')}الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${fmt(snap.tray)} حبة للصينية</span></div>
+      <div class="kpi"><span class="lb">${ic('issue')}وزن المواد</span><span class="v">${kg(totG)} كجم</span></div></div>`}
     ${ck}
     <div class="note info">مكونات كل منتج لإنتاج هذا اليوم في صفحة <a href="#production">الإنتاج اليومي</a>.</div>
     <h3>الإجمالي</h3>
