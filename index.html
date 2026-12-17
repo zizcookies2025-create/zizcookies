@@ -253,6 +253,7 @@ body{margin:0;font-size:14px}
     <a href="#leads" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7 1.6 0 3 .4 4.2 1.2"/><path d="M18 14v7M14.5 17.5h7"/></svg>عملاء جدد</a>
     <a href="#groups" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="16.5" cy="8" r="2.5"/><path d="M2 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M14.5 14.2c.6-.2 1.3-.2 2-.2 3 0 5.5 2.2 5.5 5.5"/></svg>مجموعات العملاء</a>
     <a href="#dormant" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7 1.5 0 2.8.4 3.9 1"/><path d="M16 15l5 5"/><path d="M21 15l-5 5"/></svg>عملاء بدون فواتير</a>
+    <a href="#myclients" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7 1.5 0 2.8.4 3.9 1"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1.2 1.2"/></svg>عملائي والتحصيل</a>
     <a href="#returns" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>المرتجعات</a>
     <a href="#collections" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg>التحصيلات</a>
     <a href="#visits" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><rect x="9" y="13" width="6" height="8" rx="1"/><circle cx="18" cy="5" r="2.5"/></svg>زيارات العملاء المحتملين</a>
@@ -282,7 +283,7 @@ body{margin:0;font-size:14px}
 <script src="stock.js"></script>
 <script src="rep-alert.js"></script>
 <script src="recipes.js"></script>
-<script src="clients.js"></script><script src="groups.js"></script><script src="leads.js"></script><script src="skins.js"></script>
+<script src="clients.js"></script><script src="groups.js"></script><script src="repclients.js"></script><script src="leads.js"></script><script src="skins.js"></script>
 <script>
 const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock','leads'];
 const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[],stock:[]};
@@ -290,7 +291,7 @@ let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف عملاءه ومبيعاته ومرتجعاته وتحصيلاته فقط، بدون بيانات باقي المناديب. ويطلب تعديل سجلاته، وما يتطبّق التعديل إلا بموافقة الإدارة',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['today','purchases','stock','quality','team','help','ai','tasks','attendance','orders','issues','calc','production','recipes','items','charts','changes','social'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','itemsales','leads','dormant','groups','returns','collections','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','social','visits','sales','itemsales','leads','dormant','groups','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes','leads'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
+const ROLE_TABS={owner:'*',admin:'*',production:['today','purchases','stock','quality','team','help','ai','tasks','attendance','orders','issues','calc','production','recipes','items','charts','changes','social'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','myclients','itemsales','leads','dormant','groups','returns','collections','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','social','visits','sales','myclients','itemsales','leads','dormant','groups','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes','leads'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','myclients','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help','leads','leadsAdmin'],production:['orders','approve','issues','calc','changes','tasks','attendance','help','quality'],rep:['orders','changes','tasks','samples','attendance','visits','help','quality','leads'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help','leads'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help',quality:'quality',leads:'leads'};
 let IS_OWNER=false,MYEMAIL='';
@@ -298,7 +299,7 @@ const lc=s=>String(s||'').trim().toLowerCase();
 /* role and linked rep come from the signed-in user's profile row */
 const myAssign=()=>MYPROFILE?{role:MYPROFILE.role,rep:MYPROFILE.rep,name:MYPROFILE.name}:null;
 function myRole(){if(!MYPROFILE)return 'none';return MYPROFILE.role==='owner'?'owner':(ROLES[MYPROFILE.role]?MYPROFILE.role:'none')}
-const canTab=v=>{if(v==='users')return myRole()==='owner';const t=ROLE_TABS[myRole()];return t==='*'||(t||[]).includes(v)};
+const canTab=v=>{if(v==='users')return myRole()==='owner';if(v==='myclients'&&myRole()==='rep'&&!repMay('myclients'))return false;const t=ROLE_TABS[myRole()];return t==='*'||(t||[]).includes(v)};
 const canDo=k=>{const t=ROLE_WRITE[myRole()];return t==='*'||(t||[]).includes(k)};
 const METHODS={cash:'نقدي',bank:'تحويل بنكي',card:'شبكة',cheque:'شيك'};
 const userName=u=>{const m=S.meta.find(x=>x.id==='users');return (m&&m.users&&m.users[u])||u||'غير محدد'};
@@ -494,6 +495,9 @@ const REP_FIX={orders:{l:'الطلبات',f:[['qty','الكمية','number'],['n
   sales:{l:'المبيعات',f:[['qty','الكمية','number'],['price','السعر بدون الضريبة','number'],['client','العميل','text']]},
   returns:{l:'المرتجعات',f:[['qty','الكمية','number'],['reason','السبب','reason'],['client','العميل','text']]},
   collections:{l:'التحصيلات',f:[['amount','المبلغ','number'],['method','طريقة الدفع','method'],['client','العميل','text']]}};
+/* what each rep may see on top of his own records: his clients page and the daily alerts about late payers and clients without invoices */
+const REP_VIEW={myclients:'صفحة عملائي والتحصيل والمديونيات',rcalert:'تنبيه المتأخرين +شهرين وبدون فواتير +شهر'};
+const repPermLabel=k=>REP_FIX[k]?'تعديل '+REP_FIX[k].l:REP_VIEW[k]||k;
 const repPerms=()=>(S.meta.find(x=>x.id==='repperms')||{}).perms||{};
 const repMay=(col,pid)=>((repPerms()[pid||ME]||{})[col])!==false;
 const canFix=(col,x)=>myRole()==='rep'&&!!REP_FIX[col]&&!!x&&repMay(col)&&!!myRep()&&String(x.user||'')===myRep();
@@ -532,11 +536,11 @@ async function requestFix(col,id){const x=RAW[col]&&RAW[col].get(id);
   if(await rawPut('changes',rec))toast('أُرسل طلب التعديل للإدارة. ما يتطبّق إلا بعد الاعتماد')}
 async function setRepPerm(pid,k,on){const doc=S.meta.find(x=>x.id==='repperms')||{id:'repperms',perms:{}};
   const perms={...(doc.perms||{})};perms[pid]={...(perms[pid]||{}),[k]:on};
-  if(await put('meta',{...doc,id:'repperms',perms}))toast(`${on?'سمحت':'منعت'} طلب تعديل ${REP_FIX[k].l} لـ ${personName(pid)}`)}
+  if(await put('meta',{...doc,id:'repperms',perms}))toast(`${on?'سمحت':'منعت'} ${repPermLabel(k)} لـ ${personName(pid)}`)}
 function repPermsSection(){const R=PROFILES.filter(p=>p.role==='rep'),P=repPerms();
   return `<section class="sec card" style="gap:10px"><div class="sechead"><h3>صلاحيات المناديب</h3><span class="sub">كل مندوب لوحده</span></div>
-  <span class="muted" style="font-size:.85rem">كل مندوب يشوف عملاءه وطلباته ومبيعاته ومرتجعاته وتحصيلاته هو بس، وما يشوف بيانات باقي المناديب. علّم وش يقدر يطلب تعديله من سجلاته. أي طلب تعديل ما يتطبّق إلا بعد اعتماد الإدارة من تبويب "اعتماد التعديلات"، وتعديل سجل من دفترة بعد اعتماده يتصحّح في دفترة.</span>
-  ${tbl('<th>المندوب</th><th>اسمه في دفترة</th>'+Object.values(REP_FIX).map(v=>`<th>تعديل ${esc(v.l)}</th>`).join(''),R.map(p=>`<tr><td>${esc(p.name||showLogin(p.email))}</td><td>${p.rep?esc(userName(p.rep)):'<span class="chip low">غير مربوط</span>'}</td>${Object.keys(REP_FIX).map(k=>`<td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rp="${esc(p.id)}" data-k="${k}"${(P[p.id]||{})[k]!==false?' checked':''}> مسموح</label></td>`).join('')}</tr>`),'','ما فيه مستخدمين بدور مندوب.')}</section>`}
+  <span class="muted" style="font-size:.85rem">كل مندوب يشوف عملاءه وطلباته ومبيعاته ومرتجعاته وتحصيلاته هو بس، وما يشوف بيانات باقي المناديب. علّم وش يشوف (صفحة عملائه بالتحصيل والمديونيات، وتنبيه المتأخرين والعملاء بدون فواتير) ووش يقدر يطلب تعديله من سجلاته. أي طلب تعديل ما يتطبّق إلا بعد اعتماد الإدارة من تبويب "اعتماد التعديلات"، وتعديل سجل من دفترة بعد اعتماده يتصحّح في دفترة.</span>
+  ${tbl('<th>المندوب</th><th>اسمه في دفترة</th>'+[...Object.keys(REP_VIEW),...Object.keys(REP_FIX)].map(k=>`<th>${esc(repPermLabel(k))}</th>`).join(''),R.map(p=>`<tr><td>${esc(p.name||showLogin(p.email))}</td><td>${p.rep?esc(userName(p.rep)):'<span class="chip low">غير مربوط</span>'}</td>${[...Object.keys(REP_VIEW),...Object.keys(REP_FIX)].map(k=>`<td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rp="${esc(p.id)}" data-k="${k}"${(P[p.id]||{})[k]!==false?' checked':''}> مسموح</label></td>`).join('')}</tr>`),'','ما فيه مستخدمين بدور مندوب.')}</section>`}
 async function syncDaftra(b){b.disabled=true;const t0=b.textContent;b.textContent='جارٍ السحب من دفترة…';
   try{const {data,error}=await SB.functions.invoke('daftra-sync');if(error||!data||!data.ok)throw error||new Error((data&&data.error)||'');await loadAll();render();toast(`تم التحديث من دفترة${data.changes?` · ${data.changes} تعديل جديد بانتظار الاعتماد`:''}`)}
   catch(e){toast('تعذر السحب من دفترة الآن')}finally{if(b.isConnected){b.disabled=false;b.textContent=t0}}}
@@ -1250,7 +1254,7 @@ async function startData(session){
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
   setTimeout(fixSysOwners,2500);
-  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();fixSysOwners();render()},30*60e3);
+  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);setTimeout(rcAlert,7000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();rcAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -1295,7 +1299,7 @@ const NAV_GROUPS=[
   {k:'day',t:'اليوم',tabs:['today','tasks','attendance'],i:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
   {k:'prod',t:'الإنتاج',tabs:['orders','calc','production','issues','recipes','quality'],i:'<path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/>'},
   {k:'stock',t:'المخزون والمشتريات',tabs:['items','stock','purchases'],i:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'},
-  {k:'sales',t:'المبيعات',tabs:['sales','itemsales','groups','leads','dormant','returns','collections','targets','visits','samples'],i:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'},
+  {k:'sales',t:'المبيعات',tabs:['sales','myclients','itemsales','groups','leads','dormant','returns','collections','targets','visits','samples'],i:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'},
   {k:'mkt',t:'التسويق',tabs:['marketing','social'],i:'<path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/>'},
   {k:'rep',t:'التقارير',tabs:['charts','report'],i:'<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'},
   {k:'admin',t:'الإدارة',tabs:['changes','team','users','ai','help'],i:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/>'}];
@@ -1332,13 +1336,14 @@ function render(){
   navGroups();
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,dormant:vDormant,groups:vGroups,leads:vLeads,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases,stock:vStock,recipes:vRecipes,production:vProduction}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,dormant:vDormant,myclients:vMyClients,groups:vGroups,leads:vLeads,visits:vVisits,marketing:vMarketing,social:vSocial,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases,stock:vStock,recipes:vRecipes,production:vProduction}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
   if(ready)h+=chgReportBanner();
   if(ready&&view!=='team')h+=deptReportBanner();
   if(ready&&(view==='today'||view==='sales'))h+=repTargetBanner();
+  if(ready&&(view==='today'||view==='sales'||view==='collections'))h+=rcBanner();
   if(ready&&R!=='owner'&&view!=='changes'&&canTab('changes')){const n=myReasonsDue().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">✍️ عندك ${fmt(n)} تعديل أو حذف في دفترة ينتظر تكتب سببه<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اكتب الأسباب</a></div>`}
   if(ready&&R==='rep'&&!(MYPROFILE&&MYPROFILE.rep))h+=`<div class="note" style="font-weight:600">حسابك غير مربوط باسمك في دفترة، فما تظهر لك مبيعاتك ولا مرتجعاتك ولا تحصيلاتك. اطلب من المدير العام يختار اسمك في "المندوب في دفترة" من تبويب الصلاحيات.</div>`;
   if(ready&&R==='none') h+=`<div class="card" style="text-align:center;padding:40px 16px"><h2>أهلًا بك في نظام زيزكوكيز</h2><p class="muted">تم إنشاء حسابك وتسجيل دخولك. بانتظار أن يحدد لك مدير النظام صلاحيتك، وبعدها تظهر لك التبويبات الخاصة بك تلقائيًا.</p></div>`;
