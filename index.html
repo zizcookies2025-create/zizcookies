@@ -289,7 +289,7 @@ const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collec
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
-const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف مبيعاته ومرتجعات وتحصيلات عملائه فقط، بدون بيانات باقي المناديب',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
+const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، عرض الأصناف',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف عملاءه ومبيعاته ومرتجعاته وتحصيلاته فقط، بدون بيانات باقي المناديب. ويطلب تعديل سجلاته، وما يتطبّق التعديل إلا بموافقة الإدارة',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
 const ROLE_TABS={owner:'*',admin:'*',production:['today','purchases','stock','quality','team','help','ai','tasks','attendance','orders','issues','calc','production','recipes','items','charts','changes','social'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','itemsales','leads','dormant','groups','returns','collections','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','social','visits','sales','itemsales','leads','dormant','groups','returns','collections','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes','leads'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help','leads','leadsAdmin'],production:['orders','approve','issues','calc','changes','tasks','attendance','help','quality'],rep:['orders','changes','tasks','samples','attendance','visits','help','quality','leads'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help','leads'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help',quality:'quality',leads:'leads'};
@@ -467,6 +467,9 @@ async function decideChange(id,ok){const c=byId('changes',id);if(!c||c.status!==
   if(c.source==='daftra'){ /* already applied in Daftra; approval records the decision, rejection means it must be corrected in Daftra */
     const why=ok?'':await askReason('سبب الرفض','التعديل صار في دفترة، فلازم يتصحّح هناك. السبب يظهر للمندوب.',true);if(!ok&&why==null)return;
     if(await rawPut('changes',{...c,status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:ok?'':(why||'')+(why?' · ':'')+'يجب تصحيحه في دفترة'}))toast(ok?'تم اعتماد تعديل دفترة':'تم الرفض، وظهر للمندوب إنه لازم يصحّحه في دفترة');return}
+  if(c.daftraFix){ /* a rep's correction to a Daftra record: the app does not write to Daftra, so approval means it gets corrected there */
+    const why=ok?'':await askReason('سبب الرفض','يظهر للمندوب.',true);if(!ok&&why==null)return;
+    if(await rawPut('changes',{...c,status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now(),rejectNote:ok?'':(why||'')}))toast(ok?'تم الاعتماد. صحّحه في دفترة عشان يتحدّث في التطبيق':'تم رفض طلب التعديل');return}
   if(ok){const ap=c.action==='delete'?(RAW[c.col].has(c.docId)?await rawDel(c.col,c.docId):true):await rawPut(c.col,{...c.after,id:c.docId});if(!ap)return;
     if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))toast('تم اعتماد '+(c.action==='delete'?'الحذف':'التعديل')+' وتطبيقه');return}
   const why=await askReason('سبب الرفض','يظهر للموظف اللي طلب التعديل.',true);if(why==null)return;
@@ -485,6 +488,55 @@ function reasonFor(c){const r=S.changes.filter(x=>x.kind==='reason'&&x.ref===c.i
 async function addReason(id){const c=byId('changes',id);if(!c)return;
   const why=await askReason('سبب التعديل في دفترة',`${c.label||''}. اكتب ليش تعدّلت أو انحذفت.`);if(why==null)return;
   if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))toast('تم إرسال السبب للمدير العام')}
+/* ---------- per-rep edit requests: a rep asks to correct his own orders, sales, returns or collections; nothing changes until management approves.
+   The owner turns each kind on or off for each rep separately (meta doc "repperms"); all are allowed unless turned off. */
+const REP_FIX={orders:{l:'الطلبات',f:[['qty','الكمية','number'],['note','الملاحظات','text']]},
+  sales:{l:'المبيعات',f:[['qty','الكمية','number'],['price','السعر بدون الضريبة','number'],['client','العميل','text']]},
+  returns:{l:'المرتجعات',f:[['qty','الكمية','number'],['reason','السبب','reason'],['client','العميل','text']]},
+  collections:{l:'التحصيلات',f:[['amount','المبلغ','number'],['method','طريقة الدفع','method'],['client','العميل','text']]}};
+const repPerms=()=>(S.meta.find(x=>x.id==='repperms')||{}).perms||{};
+const repMay=(col,pid)=>((repPerms()[pid||ME]||{})[col])!==false;
+const canFix=(col,x)=>myRole()==='rep'&&!!REP_FIX[col]&&!!x&&repMay(col)&&!!myRep()&&String(x.user||'')===myRep();
+const fixPending=(col,id)=>S.changes.some(c=>c.fixReq&&c.col===col&&c.docId===id&&c.status==='pending');
+const fixBtn=(col,x)=>!canFix(col,x)?'':fixPending(col,x.id)?'<span class="chip prog">طلب تعديل بانتظار الاعتماد</span>':`<button type="button" class="sm" data-fix="${col}" data-id="${esc(x.id)}">✏️ طلب تعديل</button>`;
+function askFix(col,x){return new Promise(res=>{
+  const F=REP_FIX[col].f,d=document.createElement('div');d.id='reasonBox';
+  d.style.cssText='position:fixed;inset:0;z-index:70;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;padding:16px;overflow:auto';
+  const inp=([k,,t])=>{const v=x[k]??'';
+    if(t==='reason')return `<select id="fx-${k}">${[...new Set([...REASONS,...(v?[v]:[])])].map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    if(t==='method')return `<select id="fx-${k}">${Object.entries(METHODS).map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+    return `<input id="fx-${k}" type="${t==='number'?'number':'text'}"${t==='number'?' step="any" min="0" inputmode="decimal"':''} value="${esc(v)}">`};
+  d.innerHTML=`<div class="card" style="max-width:460px;width:100%;display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">طلب تعديل · ${esc(REP_FIX[col].l)}</h3>
+    <p class="muted" style="margin:0;font-size:.88rem">${esc(itemLabel(col,x))}. التعديل ما يتطبّق إلا بعد اعتماد الإدارة.${x.imported?' هذا السجل من دفترة، فبعد الاعتماد يتصحّح في دفترة.':''}</p>
+    ${F.map(f=>`<div class="fld"><label for="fx-${f[0]}">${esc(f[1])}</label>${inp(f)}</div>`).join('')}
+    <div class="fld"><label for="fx-why">سبب التعديل</label><textarea id="fx-why" rows="2" style="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)" placeholder="اكتب السبب"></textarea></div>
+    <span id="fx-err" class="muted" style="color:var(--bad);font-size:.85rem"></span>
+    <div class="actions"><button type="button" class="pri" id="fxOk">إرسال للاعتماد</button><button type="button" id="fxCancel">إلغاء</button></div></div>`;
+  document.body.appendChild(d);
+  const done=v=>{d.remove();res(v)},err=m=>{d.querySelector('#fx-err').textContent=m};
+  d.querySelector('#fxCancel').onclick=e=>{e.stopPropagation();done(null)};
+  d.querySelector('#fxOk').onclick=e=>{e.stopPropagation();const after={};
+    for(const [k,,t] of F){const raw=d.querySelector('#fx-'+k).value.trim(),v=t==='number'?num(raw):raw;
+      if(t==='number'&&(raw===''||!(v>=0))){err('اكتب رقم صحيح');return}
+      if(String(v)!==String(x[k]??''))after[k]=v}
+    if(!Object.keys(after).length){err('ما غيّرت أي قيمة');return}
+    const why=d.querySelector('#fx-why').value.trim();if(!why){err('سبب التعديل مطلوب');return}
+    done({after,why})};
+})}
+async function requestFix(col,id){const x=RAW[col]&&RAW[col].get(id);
+  if(!canFix(col,x)){toast('ما تقدر تطلب تعديل على هذا السجل');return}
+  if(fixPending(col,id)){toast('فيه طلب تعديل لهذا السجل بانتظار الاعتماد');return}
+  const r=await askFix(col,x);if(!r)return;
+  const b={...x};delete b._by;
+  const rec={id:'chg-'+uid(),col,docId:id,action:'edit',before:b,after:{...b,...r.after},reason:r.why,label:itemLabel(col,b),by:ME,byName:personName(ME),rep:myRep(),at:Date.now(),status:'pending',fixReq:true,daftraFix:!!b.imported};
+  if(await rawPut('changes',rec))toast('أُرسل طلب التعديل للإدارة. ما يتطبّق إلا بعد الاعتماد')}
+async function setRepPerm(pid,k,on){const doc=S.meta.find(x=>x.id==='repperms')||{id:'repperms',perms:{}};
+  const perms={...(doc.perms||{})};perms[pid]={...(perms[pid]||{}),[k]:on};
+  if(await put('meta',{...doc,id:'repperms',perms}))toast(`${on?'سمحت':'منعت'} طلب تعديل ${REP_FIX[k].l} لـ ${personName(pid)}`)}
+function repPermsSection(){const R=PROFILES.filter(p=>p.role==='rep'),P=repPerms();
+  return `<section class="sec card" style="gap:10px"><div class="sechead"><h3>صلاحيات المناديب</h3><span class="sub">كل مندوب لوحده</span></div>
+  <span class="muted" style="font-size:.85rem">كل مندوب يشوف عملاءه وطلباته ومبيعاته ومرتجعاته وتحصيلاته هو بس، وما يشوف بيانات باقي المناديب. علّم وش يقدر يطلب تعديله من سجلاته. أي طلب تعديل ما يتطبّق إلا بعد اعتماد الإدارة من تبويب "اعتماد التعديلات"، وتعديل سجل من دفترة بعد اعتماده يتصحّح في دفترة.</span>
+  ${tbl('<th>المندوب</th><th>اسمه في دفترة</th>'+Object.values(REP_FIX).map(v=>`<th>تعديل ${esc(v.l)}</th>`).join(''),R.map(p=>`<tr><td>${esc(p.name||showLogin(p.email))}</td><td>${p.rep?esc(userName(p.rep)):'<span class="chip low">غير مربوط</span>'}</td>${Object.keys(REP_FIX).map(k=>`<td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rp="${esc(p.id)}" data-k="${k}"${(P[p.id]||{})[k]!==false?' checked':''}> مسموح</label></td>`).join('')}</tr>`),'','ما فيه مستخدمين بدور مندوب.')}</section>`}
 async function syncDaftra(b){b.disabled=true;const t0=b.textContent;b.textContent='جارٍ السحب من دفترة…';
   try{const {data,error}=await SB.functions.invoke('daftra-sync');if(error||!data||!data.ok)throw error||new Error((data&&data.error)||'');await loadAll();render();toast(`تم التحديث من دفترة${data.changes?` · ${data.changes} تعديل جديد بانتظار الاعتماد`:''}`)}
   catch(e){toast('تعذر السحب من دفترة الآن')}finally{if(b.isConnected){b.disabled=false;b.textContent=t0}}}
@@ -593,6 +645,7 @@ function vChanges(){
       ${c.source==='daftra'&&c.status==='pending'&&(owner||String(c.rep||'')===myRep())?` <button type="button" class="sm" data-reason="${esc(c.id)}">${txt?'تعديل السبب':'✍️ اكتب السبب'}</button>`:''}</div>`})()}
     ${D.length?tbl('<th>الحقل</th><th>قبل</th><th>بعد</th>',D.map(r=>`<tr><td>${esc(r.l)}</td><td class="wrap" style="color:var(--bad)">${esc(r.b)}</td><td class="wrap" style="color:var(--good)"><b>${esc(r.a)}</b></td></tr>`),'',''):c.action==='edit'&&!c.log?'<span class="muted">لا يوجد فرق في البيانات</span>':''}
     ${c.rejectNote?`<div class="note">سبب الرفض: ${esc(c.rejectNote)}</div>`:''}
+    ${c.daftraFix&&c.status!=='rejected'?`<div class="note info">طلب تعديل من المندوب على سجل من دفترة: ${c.status==='approved'?'<b>معتمد، ويتصحّح في دفترة</b>':'بعد الاعتماد يتصحّح في دفترة'}</div>`:''}
     ${stale?'<div class="note">تنبيه: هذا السجل تغيّر بعد إرسال الطلب. الاعتماد يكتب فوقه بالقيم الجديدة في الطلب.</div>':''}
     ${owner&&c.status==='pending'?`<div class="actions">${needsReason(c)?`<button type="button" class="sm" disabled title="الموظف لازم يكتب السبب أول">⏳ بانتظار سبب من الموظف</button>`:`<button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button>`}<button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`};
   if(!owner)pend.sort((a,b)=>(needsReason(b)&&String(b.rep||'')===myRep()?1:0)-(needsReason(a)&&String(a.rep||'')===myRep()?1:0));
@@ -1445,7 +1498,7 @@ function vOrders(){
     ${tbl('<th>رقم</th><th>وقت التسجيل</th><th>الصنف</th><th class="n">الكمية</th><th>المندوب</th><th>التوقيت والاعتماد</th><th>حالة التنفيذ</th><th>ملاحظة</th><th></th>',o.map(x=>{const pend=(x.window||'on')==='late'&&(x.approval||'pending')==='pending';return `<tr${isCounted(x)?'':' style="opacity:.75"'}><td>${x._n}</td><td class="muted">${x.createdAt?new Date(x.createdAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="wrap">${esc(reqName(x))}</td>
     <td>${timingChip(x)}${pend&&canDo('approve')?`<div class="actions wr" style="margin-top:6px"><button type="button" class="sm pri" data-appr="ok" data-id="${esc(x.id)}">موافقة الإنتاج</button><button type="button" class="sm" data-appr="no" data-id="${esc(x.id)}">رفض</button></div>`:''}</td>
     <td><select class="statussel wr" data-status="${esc(x.id)}" aria-label="حالة التنفيذ">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${x.status===k?' selected':''}>${v}</option>`).join('')}</select></td>
-    <td class="wrap">${esc(x.note)}</td><td><div class="actions">${canDo('issues')?`<button type="button" class="sm wr" data-issue-for="${esc(x.id)}">صرف المواد</button>`:''}${myRole()!=='rep'||x.createdBy===ME?delBtn('orders',x.id):''}</div></td></tr>`}),'','لا توجد طلبات مسجلة لهذا اليوم. سجّل أول طلب من النموذج أعلاه.')}
+    <td class="wrap">${esc(x.note)}</td><td><div class="actions">${canDo('issues')?`<button type="button" class="sm wr" data-issue-for="${esc(x.id)}">صرف المواد</button>`:''}${myRole()!=='rep'||x.createdBy===ME?delBtn('orders',x.id):''}${fixBtn('orders',x)}</div></td></tr>`}),'','لا توجد طلبات مسجلة لهذا اليوم. سجّل أول طلب من النموذج أعلاه.')}
   </section>`;
   return h;
 }
@@ -1488,7 +1541,7 @@ function vSales(){
   const tv=s.reduce((a,x)=>a+gval(x),0), tq=s.reduce((a,x)=>a+num(x.qty),0);
   let h=`<div class="sechead"><h2>مبيعات ${esc(dayLabel(day))}</h2><span class="sub">من فواتير دفترة</span></div>
   <section class="sec"><div class="sechead"><h3>مبيعات اليوم</h3><span class="sub">${fmt(s.length)} عملية · القيمة ${fmt(tv)}</span></div>
-  ${tbl('<th>الوقت</th><th>الفاتورة</th><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر بدون الضريبة</th><th class="n">القيمة بدون الضريبة</th><th class="n">القيمة شامل الضريبة</th><th>العميل</th><th>المستخدم</th><th></th>',s.map(x=>`<tr><td class="muted">${timeOf(x.createdAt)}</td><td>${esc(x.invoice)||'<span class="muted">—</span>'}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="n">${fmt(x.price)}</td><td class="n">${fmt(nval(x))}</td><td class="n">${fmt(gval(x))}</td><td class="wrap">${esc(x.client)}</td><td>${esc(userName(x.user))}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('sales',x.id)}</td></tr>`),s.length?`<td colspan="3">الإجمالي</td><td class="n">${fmt(tq)}</td><td></td><td class="n">${fmt(s.reduce((a,x)=>a+nval(x),0))}</td><td class="n">${fmt(tv)}</td><td colspan="3"></td>`:'','لا توجد مبيعات مسجلة لهذا اليوم.')}</section>`;
+  ${tbl('<th>الوقت</th><th>الفاتورة</th><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر بدون الضريبة</th><th class="n">القيمة بدون الضريبة</th><th class="n">القيمة شامل الضريبة</th><th>العميل</th><th>المستخدم</th><th></th>',s.map(x=>`<tr><td class="muted">${timeOf(x.createdAt)}</td><td>${esc(x.invoice)||'<span class="muted">—</span>'}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="n">${fmt(x.price)}</td><td class="n">${fmt(nval(x))}</td><td class="n">${fmt(gval(x))}</td><td class="wrap">${esc(x.client)}</td><td>${esc(userName(x.user))}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('sales',x.id)}${fixBtn('sales',x)}</td></tr>`),s.length?`<td colspan="3">الإجمالي</td><td class="n">${fmt(tq)}</td><td></td><td class="n">${fmt(s.reduce((a,x)=>a+nval(x),0))}</td><td class="n">${fmt(tv)}</td><td colspan="3"></td>`:'','لا توجد مبيعات مسجلة لهذا اليوم.')}</section>`;
   return h;
 }
 
@@ -1508,7 +1561,7 @@ function vReturns(){
     <div class="actions"><button class="pri" type="submit">تسجيل المرتجع</button></div>
   </form></section>
   <div class="grid2"><section class="sec"><div class="sechead"><h3>مرتجعات اليوم</h3><span class="sub">${fmt(r.length)} عملية · القيمة ${fmt(tv)}</span></div>
-  ${tbl('<th>الوقت</th><th>الصنف</th><th class="n">الكمية</th><th class="n">القيمة شامل الضريبة</th><th>السبب</th><th>العميل</th><th></th>',r.map(x=>`<tr><td class="muted">${timeOf(x.createdAt)}<br><span class="muted">${esc(x.invoice||'')}</span></td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="n">${fmt(gval(x))}<br><span class="muted">بدون ${fmt(nval(x))}</span></td><td>${esc(x.reason)}${x.note?`<br><span class="muted">${esc(x.note)}</span>`:''}</td><td>${esc(x.client)}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('returns',x.id)}</td></tr>`),r.length?`<td>الإجمالي</td><td class="n">${fmt(tq)}</td><td class="n">${fmt(tv)}</td><td colspan="3"></td>`:'','لا توجد مرتجعات مسجلة لهذا اليوم.')}</section>
+  ${tbl('<th>الوقت</th><th>الصنف</th><th class="n">الكمية</th><th class="n">القيمة شامل الضريبة</th><th>السبب</th><th>العميل</th><th></th>',r.map(x=>`<tr><td class="muted">${timeOf(x.createdAt)}<br><span class="muted">${esc(x.invoice||'')}</span></td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="n">${fmt(gval(x))}<br><span class="muted">بدون ${fmt(nval(x))}</span></td><td>${esc(x.reason)}${x.note?`<br><span class="muted">${esc(x.note)}</span>`:''}</td><td>${esc(x.client)}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('returns',x.id)}${fixBtn('returns',x)}</td></tr>`),r.length?`<td>الإجمالي</td><td class="n">${fmt(tq)}</td><td class="n">${fmt(tv)}</td><td colspan="3"></td>`:'','لا توجد مرتجعات مسجلة لهذا اليوم.')}</section>
   <section class="sec"><div class="sechead"><h3>المرتجعات حسب السبب</h3></div>${tbl('<th>السبب</th><th class="n">الكمية</th>',Object.entries(rs).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`),'','لا يوجد.')}</section></div>`;
   return h;
 }
@@ -1526,7 +1579,7 @@ function vCollections(){
   ${per==='day'?repCashTable(c,'لا توجد تحصيلات لهذا اليوم.'):repCashTable(mc,'لا توجد تحصيلات لهذا الشهر.')}</section>
   ${per==='month'?`<section class="sec"><div class="sechead"><h3>يومًا بيوم · ${esc(monLbl)}</h3><span class="sub">اضغط على اليوم لعرض تفاصيله</span></div>${dayCashTable(mc)}</section>`:''}
   <section class="sec"><div class="sechead"><h3>تحصيلات اليوم</h3><span class="sub">${fmt(c.length)} عملية · الإجمالي ${fmt(tv)}</span></div>
-  ${tbl('<th>العميل</th><th class="n">المبلغ</th><th>الطريقة</th><th>الفاتورة</th><th>المحصِّل</th><th>ملاحظة</th><th></th>',c.map(x=>`<tr><td class="wrap">${esc(x.client)}</td><td class="n">${fmt(x.amount)}</td><td>${esc(METHODS[x.method]||x.method)}</td><td>${esc(x.invoice)||'<span class="muted">—</span>'}</td><td>${esc(userName(x.user))}</td><td class="wrap">${esc(x.note)}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('collections',x.id)}</td></tr>`),c.length?`<td>الإجمالي</td><td class="n">${fmt(tv)}</td><td colspan="5"></td>`:'','لا توجد تحصيلات مسجلة لهذا اليوم.')}</section>
+  ${tbl('<th>العميل</th><th class="n">المبلغ</th><th>الطريقة</th><th>الفاتورة</th><th>المحصِّل</th><th>ملاحظة</th><th></th>',c.map(x=>`<tr><td class="wrap">${esc(x.client)}</td><td class="n">${fmt(x.amount)}</td><td>${esc(METHODS[x.method]||x.method)}</td><td>${esc(x.invoice)||'<span class="muted">—</span>'}</td><td>${esc(userName(x.user))}</td><td class="wrap">${esc(x.note)}</td><td>${x.imported?'<span class="tag">من دفترة</span>':delBtn('collections',x.id)}${fixBtn('collections',x)}</td></tr>`),c.length?`<td>الإجمالي</td><td class="n">${fmt(tv)}</td><td colspan="5"></td>`:'','لا توجد تحصيلات مسجلة لهذا اليوم.')}</section>
   <div class="grid2"><section class="sec"><h3>حسب طريقة الدفع</h3>${tbl('<th>الطريقة</th><th class="n">المبلغ</th>',Object.entries(bm).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`),'','لا يوجد.')}</section>
   <section class="sec"><h3>حسب العميل</h3>${tbl('<th>العميل</th><th class="n">المبلغ</th>',Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td class="wrap">${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`),'','لا يوجد.')}</section></div>`;
 }
@@ -1996,6 +2049,7 @@ function vUsers(){
     <td><select data-pf="${esc(p.id)}" data-k="rep" aria-label="المندوب"><option value="">—</option>${repList.map(([k,v])=>`<option value="${esc(k)}"${p.rep===k?' selected':''}>${esc(v)}</option>`).join('')}</select></td>
     <td class="muted">${seen(p.created_at)}</td>
     <td><div class="actions">${!me&&!own?`<input id="np-${esc(p.id)}" type="text" placeholder="كلمة مرور مؤقتة" style="width:130px" autocomplete="off"><button type="button" class="sm" data-setpw="${esc(p.id)}">تعيين كلمة المرور</button>`:''}${own||me?'':`<button type="button" class="sm ghost del" data-rmprofile="${esc(p.id)}">إزالة</button>`}</div></td></tr>`}),'','لا يوجد مستخدمون بعد.')}</section>
+  ${repPermsSection()}
   <div class="grid2"><section class="sec"><h3>موظفو دفترة</h3>${tbl('<th>الموظف</th><th>مرتبط بـ</th>',repList.map(([k,v])=>{const l=linked(k);return `<tr><td>${esc(v)}</td><td>${l?`<span class="chip ok">${esc(l.name||l.email)}</span> <span class="muted">${esc(l.role==='owner'?'المالك':ROLES[l.role]||'')}</span>`:'<span class="chip prog">لم يُربط بعد</span>'}</td></tr>`}),'','')}</section>
   <section class="sec"><h3>الأدوار</h3>${tbl('<th>الدور</th><th>ماذا يستطيع</th>',[`<tr><td><b>المالك (أنت)</b></td><td class="wrap">كل شيء، وإدارة الصلاحيات</td></tr>`,...Object.entries(ROLES).map(([k,v])=>`<tr><td><b>${v}</b></td><td class="wrap">${ROLE_DESC[k]}</td></tr>`)],'','')}</section></div>
   <section class="sec card"><h3>كلمة المرور</h3><span class="muted" style="font-size:.85rem">كل مستخدم يختار كلمة مروره بنفسه ولا أحد يستطيع قراءتها. إذا نسيها، اكتب له كلمة مرور مؤقتة في الجدول أعلاه واضغط "تعيين كلمة المرور"، وأبلغه بها، وهو يغيّرها بعد دخوله من زر "تغيير كلمة مروري".</span><div><button type="button" class="sm" id="changeMyPin">تغيير كلمة مروري</button></div></section>
@@ -2388,6 +2442,7 @@ document.addEventListener('change',e=>{
   }
   if((t.id==='s-p'||t.id==='r-p')){const p=byId('products',t.value);const pr=document.getElementById(t.id==='s-p'?'s-pr':'r-pr');if(p&&pr)pr.value=pPrice(p)||''}
   if(t.dataset.status){const o=byId('orders',t.dataset.status);if(o&&o.status!==t.value)put('orders',{...o,status:t.value},{flow:true})}
+  if(t.dataset.rp){setRepPerm(t.dataset.rp,t.dataset.k,t.checked);return}
   if(t.dataset.pf){const k=t.dataset.k,v=k==='name'?t.value.trim():t.value;saveProfile(t.dataset.pf,{[k]:k==='rep'?(v||null):v});return}
   if(t.id==='idle'){const s=settingsDoc();put('meta',{...s,id:'settings',idle:num(t.value)}).then(ok=>{if(ok)toast('تم حفظ مهلة الخروج')});return}
   if(t.id&&t.id.startsWith('rc-'))return;
@@ -2404,6 +2459,7 @@ document.addEventListener('click',async e=>{
     const c0=b.dataset.del,rev=REVIEW_COLS.includes(c0);if(await del(c0,b.dataset.id)&&!rev)toast('تم الحذف'); return;
   }
   if(b.dataset.reason){await addReason(b.dataset.reason);return}
+  if(b.dataset.fix){await requestFix(b.dataset.fix,b.dataset.id);return}
   if(b.id==='bulkReason'){const due=myReasonsDue();if(!due.length)return;
     const why=await askReason(`سبب واحد لـ ${due.length} تعديل وحذف`,'يُكتب نفس السبب لكل تعديلاتك وحذفك في دفترة اللي بدون سبب. لو لكل واحد سبب مختلف، اكتبه تحت كل واحد بدل هذا.');if(why==null)return;
     b.disabled=true;let n=0;for(const c of due){if(await rawPut('changes',{id:'rsn-'+uid(),kind:'reason',ref:c.id,reason:why,by:ME,byName:personName(ME),at:Date.now()}))n++}
