@@ -13,6 +13,15 @@ async function stkLoad(force){
     STK={stores:data.stores,products:data.products.sort((a,b)=>a.name.localeCompare(b.name,'ar')),at:Date.now()};
     if(!draft.stkStore||!STK.stores.some(s=>s.id===+draft.stkStore))draft.stkStore=(STK.stores.find(s=>s.id===1)||STK.stores[0]||{}).id;
   }catch(e){toast(stkErr())}finally{stkLoading=false;render()}}
+/* رصيد صنف من دفترة لصفحة الأصناف: مجموع كل المستودعات، وتحته توزيعه على المستودعات */
+function stkBalCell(x){
+  if(!x||!x.daftraId||!stkCan())return '<span class="muted">—</span>';
+  if(!STK){if(!stkLoading)setTimeout(()=>stkLoad(false),0);return '<span class="muted">⏳</span>'}
+  const p=STK.products.find(q=>q.id===+x.daftraId);
+  if(!p)return '<span class="muted" title="الصنف ما يتتبّع مخزون في دفترة">—</span>';
+  const parts=STK.stores.map(s=>[s.name,p.bal[s.id]||0]).filter(a=>Math.abs(a[1])>0.0001),tot=parts.reduce((a,b)=>a+b[1],0);
+  return `<b style="color:${tot<0?'var(--bad,#b3261e)':'inherit'}">${fmt(tot)}</b>${parts.length>1||(parts.length===1&&tot<0)?`<br><small class="muted">${parts.map(a=>esc(a[0])+' '+fmt(a[1])).join(' · ')}</small>`:parts.length===1?`<br><small class="muted">${esc(parts[0][0])}</small>`:''}`}
+const stkBalNote=()=>!stkCan()?'':`<span class="actions"><small class="muted">${STK?'رصيد المخزون من دفترة · آخر تحديث '+new Date(STK.at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):stkLoading?'⏳ جارٍ تحميل الأرصدة من دفترة…':''}</small><button type="button" class="sm" data-stkload="1"${stkLoading?' disabled':''}>🔄 تحديث الأرصدة</button></span>`;
 const stkCounts=()=>{const k=String(draft.stkStore||'');draft.stkC=draft.stkC||{};return draft.stkC[k]||(draft.stkC[k]={})};
 function vStock(){
   if(!stkCan())return '<div class="note">الجرد للمالك والمدير والإنتاج والمحاسبة.</div>';
