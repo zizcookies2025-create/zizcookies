@@ -28,7 +28,7 @@ function trfCard(x,dec){const st=TRF_ST[x.status]||[x.status,''],busy=trfDecBusy
     ${x.status==='rejected'&&x.reason?`<span style="color:#b91c1c">سبب الرفض: ${esc(x.reason)} · ${esc(x.decidedName||'')}</span>`:''}
     ${x.status==='approved'?`<span class="muted" style="font-size:.85rem">اعتمده ${esc(x.decidedName||'')} ${x.decidedAt?esc(new Date(x.decidedAt).toLocaleDateString('ar',{day:'numeric',month:'short'})):''}</span>`:''}
     ${x.error&&x.status!=='approved'?`<span style="color:#b91c1c;font-size:.85rem">⚠️ ${esc(trfErr({error:x.error}))}</span>`:''}
-    <div class="actions"><button type="button" class="sm" data-trfpic="${esc(x.id)}">🖼️ صورة التحويل</button>
+    <div class="actions"><button type="button" class="sm" data-trfpic="${esc(x.id)}">🖼️ إشعار التحويل</button>
       ${dec&&x.status==='pending'?`<button type="button" class="sm pri" data-trfok="${esc(x.id)}"${busy?' disabled':''}>${busy?'⏳ جارٍ التسجيل في دفترة…':'✓ وصل البنك · اعتمد'}</button><button type="button" class="sm ghost" data-trfno="${esc(x.id)}"${busy?' disabled':''}>✕ رفض</button>`:''}</div></div>`}
 function vTransfers(){
   if(!trfCan())return '<div class="note">التحويلات البنكية للمناديب والمحاسبة والإدارة.</div>';
@@ -40,8 +40,8 @@ function vTransfers(){
   const mon=day.slice(0,7),monOk=all.filter(x=>x.status==='approved'&&String(x.date||'').startsWith(mon));
   const form=`<section class="sec"><h3>➕ تحويل جديد</h3>
    <form class="entry card" id="fTrf">
-    <div class="fld" style="grid-column:1/-1"><label for="trf-img">📷 صورة التحويل (إلزامي)</label><input id="trf-img" type="file" accept="image/*">
-      ${draft.trfPhoto?`<div class="actions" style="margin-top:6px"><img src="${draft.trfPhoto}" alt="صورة التحويل" style="max-height:180px;border-radius:8px;border:1px solid var(--line)"><button type="button" class="sm ghost" data-trfnopic="1">✕ إزالة الصورة</button></div>`:'<small class="muted">صورة إشعار التحويل من البنك أو من العميل، واضح فيها المبلغ والتاريخ</small>'}</div>
+    <div class="fld" style="grid-column:1/-1"><label for="trf-img">📷 صورة التحويل أو ملف PDF (إلزامي)</label><input id="trf-img" type="file" accept="image/*,application/pdf,.pdf">
+      ${draft.trfPhoto?`<div class="actions" style="margin-top:6px">${/^data:application\/pdf/.test(draft.trfPhoto)?`<span class="chip done" style="font-size:.95rem">📄 ${esc(draft.trfFile||'ملف PDF')}</span>`:`<img src="${draft.trfPhoto}" alt="صورة التحويل" style="max-height:180px;border-radius:8px;border:1px solid var(--line)">`}<button type="button" class="sm ghost" data-trfnopic="1">✕ إزالة الملف</button></div>`:'<small class="muted">صورة أو PDF لإشعار التحويل من البنك أو من العميل، واضح فيه المبلغ والتاريخ</small>'}</div>
     <div class="fld"><label for="trf-d">تاريخ التحويل</label><input id="trf-d" type="date" max="${esc(todayISO())}" value="${esc(draft.trfDate||day)}"></div>
     <div class="fld"><label for="trf-r">رقم العملية / المرجع (اختياري)</label><input id="trf-r" value="${esc(draft.trfRef||'')}"></div>
     <div class="lines" style="grid-column:1/-1"><label>العملاء والمبالغ</label>${lines.map((l,i)=>{const c=C.find(c=>c.lb===l.c),b=c?trfBalance(c.n):0;
@@ -62,10 +62,12 @@ function vTransfers(){
 /* the banner on top of every page for management while transfers wait */
 function trfBanner(){if(!canDecide()||!S.transfers)return '';const P=trfPending();if(!P.length)return '';
   return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🏦 ${fmt(P.length)} تحويل بنكي بانتظار تأكيد وصوله للبنك · ${trfMoney(P.reduce((s,x)=>s+num(x.total),0))}<a class="sm pri" href="#collections" style="padding:6px 12px;border-radius:8px;text-decoration:none">راجع الآن</a></div>`}
-async function trfPhotoPick(file){if(!file)return;try{const blob=await shrinkPic(file);draft.trfPhoto=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});render()}catch(e){toast('تعذّر قراءة الصورة')}}
+async function trfPhotoPick(file){if(!file)return;try{const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+    if(pdf&&file.size>8*1024*1024){toast('ملف PDF كبير جدًا (الحد 8 ميقا)');return}
+    const blob=pdf?new Blob([file],{type:'application/pdf'}):await shrinkPic(file);draft.trfFile=file.name||'';draft.trfPhoto=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});render()}catch(e){toast('تعذّر قراءة الملف')}}
 async function trfSave(){
   if(trfBusy)return;const C=trfClients();
-  if(!draft.trfPhoto){toast('أرفق صورة التحويل');return}
+  if(!draft.trfPhoto){toast('أرفق صورة التحويل أو ملف PDF');return}
   const date=val('trf-d');if(!date||date>todayISO()){toast('اختر تاريخ التحويل');return}
   const bad=[],lines=[];(draft.trfLines||[]).forEach(l=>{if(!l.c&&!l.a)return;const c=C.find(c=>c.lb===String(l.c).trim());if(!c||num(l.a)<=0){bad.push(l.c||'سطر');return}lines.push({client_id:c.id,amount:num(l.a),lb:c.lb})});
   if(bad.length){toast('اختر العميل من القائمة واكتب المبلغ: '+bad[0]);return}
@@ -97,7 +99,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='trf-img'){trf
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;
   if(b.dataset.trfadd){(draft.trfLines=draft.trfLines||[]).push({c:'',a:''});render();return}
   if(b.dataset.trfrm!==undefined){draft.trfLines.splice(+b.dataset.trfrm,1);if(!draft.trfLines.length)draft.trfLines=[{c:'',a:''}];render();return}
-  if(b.dataset.trfnopic){draft.trfPhoto='';render();return}
+  if(b.dataset.trfnopic){draft.trfPhoto='';draft.trfFile='';render();return}
   if(b.dataset.trfpic){trfShowPhoto(b.dataset.trfpic);return}
   if(b.dataset.trfok){trfDecide(b.dataset.trfok,true);return}
   if(b.dataset.trfno){trfDecide(b.dataset.trfno,false);return}});
