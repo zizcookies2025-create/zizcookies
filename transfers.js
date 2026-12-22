@@ -61,7 +61,7 @@ function vTransfers(){
   <section class="sec"><h3>آخر 60 يوم</h3>${done.length?done.map(x=>trfCard(x,false)).join(''):'<p class="muted">ما فيه تحويلات معتمدة أو مرفوضة في آخر 60 يوم.</p>'}</section>`}
 /* the banner on top of every page for management while transfers wait */
 function trfBanner(){if(!canDecide()||!S.transfers)return '';const P=trfPending();if(!P.length)return '';
-  return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🏦 ${fmt(P.length)} تحويل بنكي بانتظار تأكيد وصوله للبنك · ${trfMoney(P.reduce((s,x)=>s+num(x.total),0))}<a class="sm pri" href="#collections" style="padding:6px 12px;border-radius:8px;text-decoration:none">راجع الآن</a></div>`}
+  return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🏦 ${fmt(P.length)} تحويل بنكي بانتظار تأكيد وصوله للبنك · ${trfMoney(P.reduce((s,x)=>s+num(x.total),0))}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">راجع الآن</a></div>`}
 async function trfPhotoPick(file){if(!file)return;try{const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
     if(pdf&&file.size>8*1024*1024){toast('ملف PDF كبير جدًا (الحد 8 ميقا)');return}
     const blob=pdf?new Blob([file],{type:'application/pdf'}):await shrinkPic(file);draft.trfFile=file.name||'';draft.trfPhoto=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});render()}catch(e){toast('تعذّر قراءة الملف')}}
