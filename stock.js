@@ -2,30 +2,43 @@
 // يُحمَّل قبل الكود الرئيسي في index.html ويستخدم دواله المشتركة (S, SB, esc, fmt, draft, render, toast, brandHead, printHTML…) وقت التشغيل.
 // القراءة والتسجيل في دفترة عبر دالة الخادم daftra-stock، ومفتاح دفترة ما يوصل للمتصفح.
 const STK_ROLES=['owner','admin','production','accounting'],STK_APPROVE=['owner','admin'];
-let STK=null,stkBusy=false,stkLoading=false;
+let STK=null,stkBusy=false,stkLoading=false,stkFailed=false;
 const stkCan=()=>STK_ROLES.includes(myRole()),stkCanApprove=()=>STK_APPROVE.includes(myRole());
 const STK_ST={pending:['بانتظار الاعتماد','prog'],applying:['جارٍ التسوية','prog'],applied:['تمت التسوية في دفترة','done'],partial:['تسوية جزئية','prog'],failed:['فشلت التسوية','new'],rejected:['مرفوض','new']};
 const stkErr=d=>{const e=d&&d.error||'';return e==='no_key'?'مفتاح دفترة غير محفوظ':e==='role'?'صلاحيتك ما تسمح بالجرد':e==='approve_role'?'الاعتماد للمالك والمدير فقط':e==='input'?'اكتب الكمية الفعلية لصنف واحد على الأقل':e==='done_already'?'هذا الجرد اتعامل معه من قبل':/daftra/.test(e)?'دفترة رفضت الطلب: '+e.slice(0,160):'تعذّر الاتصال. حاول مرة ثانية'};
 async function stkLoad(force){
-  if(stkLoading||(STK&&!force))return;stkLoading=true;render();
+  if(stkLoading||((STK||stkFailed)&&!force))return;stkLoading=true;stkFailed=false;render();
   try{const {data,error}=await SB.functions.invoke('daftra-stock',{body:{action:'stock'}});
-    if(error||!data||!data.ok){toast(stkErr(data));return}
+    if(error||!data||!data.ok){stkFailed=true;toast(stkErr(data));return}
     STK={stores:data.stores,products:data.products.sort((a,b)=>a.name.localeCompare(b.name,'ar')),at:Date.now()};
     if(!draft.stkStore||!STK.stores.some(s=>s.id===+draft.stkStore))draft.stkStore=(STK.stores.find(s=>s.id===1)||STK.stores[0]||{}).id;
-  }catch(e){toast(stkErr())}finally{stkLoading=false;render()}}
+  }catch(e){stkFailed=true;toast(stkErr())}finally{stkLoading=false;render()}}
 /* رصيد صنف من دفترة لصفحة الأصناف: مجموع كل المستودعات، وتحته توزيعه على المستودعات */
 function stkBalCell(x){
   if(!x||!x.daftraId||!stkCan())return '<span class="muted">—</span>';
-  if(!STK){if(!stkLoading)setTimeout(()=>stkLoad(false),0);return '<span class="muted">⏳</span>'}
+  if(!STK){if(stkFailed)return '<span class="muted">—</span>';if(!stkLoading)setTimeout(()=>stkLoad(false),0);return '<span class="muted">⏳</span>'}
   const p=STK.products.find(q=>q.id===+x.daftraId);
   if(!p)return '<span class="muted" title="الصنف ما يتتبّع مخزون في دفترة">—</span>';
   const parts=STK.stores.map(s=>[s.name,p.bal[s.id]||0]).filter(a=>Math.abs(a[1])>0.0001),tot=parts.reduce((a,b)=>a+b[1],0);
   return `<b style="color:${tot<0?'var(--bad,#b3261e)':'inherit'}">${fmt(tot)}</b>${parts.length>1||(parts.length===1&&tot<0)?`<br><small class="muted">${parts.map(a=>esc(a[0])+' '+fmt(a[1])).join(' · ')}</small>`:parts.length===1?`<br><small class="muted">${esc(parts[0][0])}</small>`:''}`}
 const stkBalNote=()=>!stkCan()?'':`<span class="actions"><small class="muted">${STK?'رصيد المخزون من دفترة · آخر تحديث '+new Date(STK.at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):stkLoading?'⏳ جارٍ تحميل الأرصدة من دفترة…':''}</small><button type="button" class="sm" data-stkload="1"${stkLoading?' disabled':''}>🔄 تحديث الأرصدة</button></span>`;
+/* finished products (the app's own products list) in each Daftra warehouse, only those that have a balance */
+function finStockBlock(){
+  if(!stkCan())return '';
+  if(!STK&&!stkLoading&&!stkFailed)setTimeout(()=>stkLoad(false),0);
+  const r2=n=>Math.round(n*100)/100,head=`<div class="sechead"><h3>📦 رصيد المنتج التام لكل مستودع</h3>${stkBalNote()}</div>`;
+  if(!STK)return `<section class="sec">${head}<p class="muted">${stkLoading?'⏳ جارٍ تحميل الأرصدة من دفترة…':'ما تحمّلت الأرصدة من دفترة. اضغط "تحديث الأرصدة".'}</p></section>`;
+  const fin=new Set(S.products.filter(p=>p.daftraId).map(p=>+p.daftraId)),P=STK.products.filter(p=>fin.has(p.id)),neg=[];
+  const cards=STK.stores.map(s=>{const L=P.map(p=>({n:p.name,q:r2(p.bal[s.id]||0)}));L.filter(x=>x.q<0).forEach(x=>neg.push(`${x.n} (${s.name}: ${fmt(x.q)})`));
+    const R=L.filter(x=>x.q>0).sort((a,b)=>b.q-a.q);if(!R.length)return '';
+    return `<details class="card" open><summary style="cursor:pointer;font-weight:700">${esc(s.name)} <span class="chip done">${fmt(R.length)} صنف</span></summary><div style="margin-top:8px">${tbl('<th>الصنف</th><th class="n">الرصيد</th>',R.map(x=>`<tr><td>${esc(x.n)}</td><td class="n"><b>${fmt(x.q)}</b></td></tr>`),'','')}</div></details>`}).filter(Boolean);
+  return `<section class="sec">${head}<span class="muted" style="font-size:.85rem">الأصناف اللي لها رصيد فقط، حسب دفترة الآن.</span>
+  ${cards.length?`<div class="grid2">${cards.join('')}</div>`:'<p class="muted">ما فيه منتج تام له رصيد في دفترة.</p>'}
+  ${neg.length?`<div class="note">⚠️ رصيد بالسالب في دفترة: ${esc(neg.join('، '))}</div>`:''}</section>`}
 const stkCounts=()=>{const k=String(draft.stkStore||'');draft.stkC=draft.stkC||{};return draft.stkC[k]||(draft.stkC[k]={})};
 function vStock(){
   if(!stkCan())return '<div class="note">الجرد للمالك والمدير والإنتاج والمحاسبة.</div>';
-  if(!STK&&!stkLoading)setTimeout(()=>stkLoad(false),0);
+  if(!STK&&!stkLoading&&!stkFailed)setTimeout(()=>stkLoad(false),0);
   const st=+draft.stkStore,C=stkCounts(),q=String(draft.stkQ||'').trim();
   const prods=STK?STK.products.filter(p=>!q||p.name.includes(q)||String(p.code).includes(q)):[];
   const entered=STK?STK.products.filter(p=>C[p.id]!==undefined&&C[p.id]!==''):[];
@@ -43,6 +56,7 @@ function vStock(){
   <div class="kpis"><div class="kpi" style="--c:var(--accent)"><span class="lb">أصناف مجرودة الآن</span><span class="v">${fmt(entered.length)}</span><span class="s">منها ${fmt(diffs.length)} فيها فرق</span></div>
     <div class="kpi" style="--c:${val<0?'var(--bad,#b3261e)':'var(--good)'}"><span class="lb">قيمة الفرق التقريبية</span><span class="v">${fmt(Math.round(val))}</span><span class="s">ر.س بمتوسط التكلفة</span></div>
     <div class="kpi" style="--c:var(--warn)"><span class="lb">جرد بانتظار الاعتماد</span><span class="v">${fmt(pend)}</span><span class="s">${stkCanApprove()?'اعتمدها من تحت':'ينتظر المالك أو المدير'}</span></div></div>
+  ${finStockBlock()}
   <section class="sec"><div class="sechead"><h3>📝 جرد جديد</h3><button type="button" class="sm" data-stkload="1">${stkLoading?'⏳ جارٍ التحميل…':'🔄 تحديث الأرصدة من دفترة'}</button></div>
    <div class="entry card">
     <div class="fld"><label for="stk-s">المستودع</label><select id="stk-s">${STK?STK.stores.map(s=>`<option value="${s.id}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join(''):'<option>…</option>'}</select></div>

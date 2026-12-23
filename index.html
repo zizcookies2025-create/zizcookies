@@ -1256,7 +1256,7 @@ async function startData(session){
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
   setTimeout(fixSysOwners,2500);
-  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);setTimeout(rcAlert,7000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();rcAlert();fixSysOwners();render()},30*60e3);
+  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);setTimeout(rcAlert,7000);setTimeout(ordAlert,3000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();rcAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -1342,6 +1342,7 @@ function render(){
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
+  if(ready)h+=ordBanner();
   if(ready)h+=trfBanner();
   if(ready)h+=chgReportBanner();
   if(ready&&view!=='team')h+=deptReportBanner();

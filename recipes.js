@@ -81,7 +81,7 @@ function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),t
   const wait=orderFile(onDay('orders',day)).pend.length;
   if(wait)h+=`<div class="note">${fmt(wait)} طلب بانتظار موافقة الإنتاج ولم يدخل هنا. <a href="#orders">افتح الطلبات اليومية</a></div>`;
   h+=newerNote(day);
-  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد موافقة الإنتاج عليها وتحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`;
+  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد موافقة الإنتاج عليها وتحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`+finStockBlock();
   h+=rcpStepBar();
   h+=`<div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}المنتجات</span><span class="v">${fmt(R.prods.length)}</span></div>
   <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>
@@ -89,6 +89,7 @@ function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),t
   <div class="kpi" style="--c:var(--accent)"><span class="lb">${ic('issue')}وزن المكونات</span><span class="v">${kg(tot)} كجم</span></div></div>`;
   h+=rcpProdBlock(lines,'المنتجات ومكونات كل منتج');
   h+=`<section class="sec"><h3>إجمالي المكونات لليوم</h3>${tbl('<th>المكوّن</th><th class="n">كجم</th><th class="n">العبوات</th><th class="n">الرصيد الحالي</th>',R.mats.map(m=>{const M=byId('materials',m.id),pk=M&&num(M.pack);return `<tr><td>${esc(mName(m.id))}</td><td class="n"><b>${kg(m.g)}</b></td><td class="n">${pk?`${fmt(Math.ceil(m.g/pk-1e-9))} ${esc(M.packName||'عبوة')}`:'—'}</td><td class="n">${fmt(materialBalance(m.id))} <span class="muted">${esc(mUnit(m.id))}</span></td></tr>`}),R.mats.length?`<td>الإجمالي</td><td class="n">${kg(tot)}</td><td></td><td></td>`:'','عبّي وصفات المنتجات لتظهر المكونات.')}</section>
+  ${finStockBlock()}
   <div class="actions"><a class="sm" href="#recipes" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">وصفات المنتجات</a></div>`;
   return h}
 function rcpProdPrint(d){const {lines,src}=rcpDayLines(d),R=calcCompute(lines);if(!R.prods.length){toast('ما فيه إنتاج مسجّل لهذا اليوم');return}

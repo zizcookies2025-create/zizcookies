@@ -61,3 +61,34 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(b.id==='ordBack'){draft.ordStep='';skipRestore=true;render();return}
   if(b.id==='ordConfirm'){ordSave(b);return}
   if(b.dataset.apprb){approveAllOrders(b,onDay('orders',day).filter(x=>x.oid===b.dataset.apprb&&ordAppr(x)==='pending'))}});
+/* ---------- reminders: the rep before the 6:00 cut-off, the management about reps who registered nothing ---------- */
+/* evening from 8 pm (for tomorrow) until 6 am: "before"; 6 am to 8 pm: today's cut-off has passed. Friday is off */
+function ordPhase(ts){const n=new Date(ts||Date.now()),h=n.getHours(),t=todayISO();
+  const r=h>=20?{d:shiftDay(t,1),k:'before'}:h<CUT_ON?{d:t,k:'before'}:{d:t,k:h<CUT_LATE?'late':'closed'};
+  return isWorkDay(r.d)?{...r,h}:null}
+const ordHas=(rep,d)=>S.orders.some(o=>o.date===d&&String(o.user||'')===String(rep));
+/* reps with an app account; without access to the accounts list, whoever ordered in the last two weeks */
+function ordReps(){const a=[...new Set(PROFILES.filter(p=>p.role==='rep'&&p.rep).map(p=>String(p.rep)))];if(a.length)return a;
+  const f=shiftDay(todayISO(),-14);return [...new Set(S.orders.filter(o=>o.date>=f&&o.user).map(o=>String(o.user)))]}
+const ordMissing=d=>ordReps().filter(r=>!ordHas(r,d));
+const ordWaMsg=(r,k)=>`السلام عليكم ${raFirst(r)}، ما وصلنا طلبك اليومي في التطبيق. ${k==='closed'?'انتهى وقت تسجيل طلبات اليوم.':'سجّله الآن، التسجيل المتأخر يُغلق الساعة 4:00 مساءً.'}`;
+function ordBanner(){const P=ordPhase();if(!P)return '';
+  const box=(c,x)=>`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--${c})">${x}</div>`;
+  if(myRole()==='rep'){const r=myRep();if(!r||ordHas(r,P.d)||P.k==='closed')return '';
+    const go=view==='orders'?'':'<a class="sm pri" href="#orders" style="padding:6px 12px;border-radius:8px;text-decoration:none">سجّل الطلب</a>';
+    return P.k==='before'?box('warn',`⏰ سجّل طلبات ${esc(dayLabel(P.d))} قبل الساعة 6:00 صباحًا${notifBtn()}${go}`):box('bad',`⚠️ ما سجّلت طلبات اليوم. تقدر تسجّلها متأخرة لين الساعة 4:00 مساءً${go}`)}
+  if(!canDecide()||P.k==='before')return '';const M=ordMissing(P.d);if(!M.length)return '';
+  return box('bad',`<span>🔔 ما سجّلوا الطلبات اليومية لليوم: ${esc(M.map(userName).join('، '))}</span><span class="actions">${notifBtn()}${M.map(r=>`<a class="sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(ordWaMsg(r,P.k))}" style="padding:6px 12px;border-radius:8px;text-decoration:none;border:1px solid var(--line)">واتساب · ${esc(raFirst(r))}</a>`).join('')}</span>`)}
+/* phone notifications while the app is open: each stage once a day on this device */
+function ordAlert(){if(LOCKED||mode!=='cloud'||!MYPROFILE)return;const P=ordPhase();if(!P)return;
+  let stage='',title='',body='';
+  if(myRole()==='rep'){const r=myRep();if(!r||ordHas(r,P.d)||P.k==='closed')return;
+    stage=P.k==='late'?'late':P.h>=4&&P.h<CUT_ON?'last':'first';title=stage==='late'?'⚠️ ما سجّلت طلبات اليوم':stage==='last'?'⏰ باقي وقت قليل على إغلاق الطلبات':'⏰ لا تنسَ تسجيل الطلبات';
+    body=stage==='late'?'تقدر تسجّلها متأخرة لين الساعة 4:00 مساءً':`سجّل طلبات ${dayLabel(P.d)} قبل الساعة 6:00 صباحًا`}
+  else if(canDecide()&&P.k!=='before'){const M=ordMissing(P.d);if(!M.length)return;stage='mgr';title='🔔 مناديب ما سجّلوا الطلبات اليومية';body=M.map(userName).join('، ')}
+  else return;
+  const key='ordAlert',tag=stage+'-'+P.d;let seen=[];try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}if(seen.includes(tag))return;
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker){
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'ord-'+tag,data:{url:stage==='mgr'?'./':'./#orders'}})).catch(()=>{});
+    try{localStorage.setItem(key,JSON.stringify([...seen,tag].slice(-12)))}catch(e){}}}
+setInterval(()=>{try{ordAlert()}catch(e){}},5*60e3);
