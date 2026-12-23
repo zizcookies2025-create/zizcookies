@@ -1,5 +1,5 @@
 // زيزكوكيز · يحفظ واجهة التطبيق ليفتح بسرعة، والبيانات تأتي دائمًا من الخادم
-const CACHE = 'ziz-shell-v47';
+const CACHE = 'ziz-shell-v48';
 
 // تنبيه جاي من الخادم والتطبيق مقفول
 self.addEventListener('push', e => {

@@ -64,7 +64,8 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* ---------- reminders: the rep before the 6:00 cut-off, the management about reps who registered nothing ---------- */
 /* evening from 8 pm (for tomorrow) until 6 am: "before"; 6 am to 8 pm: today's cut-off has passed. Friday is off */
 function ordPhase(ts){const n=new Date(ts||Date.now()),h=n.getHours(),t=todayISO();
-  const r=h>=20?{d:shiftDay(t,1),k:'before'}:h<CUT_ON?{d:t,k:'before'}:{d:t,k:h<CUT_LATE?'late':'closed'};
+  if(h>=20)return null; /* reminders for a day start at midnight */
+  const r=h<CUT_ON?{d:t,k:'before'}:{d:t,k:h<CUT_LATE?'late':'closed'};
   return isWorkDay(r.d)?{...r,h}:null}
 const ordHas=(rep,d)=>S.orders.some(o=>o.date===d&&String(o.user||'')===String(rep));
 /* reps with an app account; without access to the accounts list, whoever ordered in the last two weeks */
