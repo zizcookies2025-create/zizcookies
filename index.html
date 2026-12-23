@@ -291,7 +291,7 @@ const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collec
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',marketing:'التسويق والمحتوى',viewer:'مشاهدة فقط'};
-const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الإنتاج والمخزون والطلبات والجودة فقط، بدون المبيعات: الطلبات واعتماد المتأخر منها، صرف المواد، حاسبة الإنتاج، الوصفات، الأصناف والمخزون والمشتريات',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف عملاءه ومبيعاته ومرتجعاته وتحصيلاته فقط، بدون بيانات باقي المناديب. ويطلب تعديل سجلاته، وما يتطبّق التعديل إلا بموافقة الإدارة',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
+const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الإنتاج والمخزون والطلبات والجودة فقط، بدون المبيعات: الطلبات واعتمادها، صرف المواد، حاسبة الإنتاج، الوصفات، الأصناف والمخزون والمشتريات',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف عملاءه ومبيعاته ومرتجعاته وتحصيلاته فقط، بدون بيانات باقي المناديب. ويطلب تعديل سجلاته، وما يتطبّق التعديل إلا بموافقة الإدارة',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',marketing:'مهام التسويق والتصوير والتصميم والمحتوى وتوليد الفيديوهات والصور، وكل عمل للنشر يحتاج اعتماد الإدارة',viewer:'يشوف كل شيء بدون أي تعديل'};
 const ROLE_TABS={owner:'*',admin:'*',production:['orders','issues','calc','production','recipes','quality','items','stock','purchases'],rep:['today','quality','team','help','ai','tasks','attendance','social','visits','orders','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','social','visits','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','samples','targets','charts','report','changes'],marketing:['marketing','team','help','ai','social','tasks','attendance','items','changes','leads'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','marketing','social','orders','issues','sales','myclients','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help','leads','leadsAdmin'],production:['orders','approve','issues','calc','changes','tasks','attendance','help','quality'],rep:['orders','changes','tasks','samples','attendance','visits','help','quality','leads'],accounting:['returns','collections','changes','tasks','attendance','help'],marketing:['tasks','changes','attendance','help','leads'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help',quality:'quality',leads:'leads'};
@@ -1429,7 +1429,7 @@ async function downloadOrdersPdf(){
     <img src="logo.png" style="width:70px;height:70px;border-radius:50%">
     <div style="flex:1"><div style="font-family:'Readex Pro',Tahoma,sans-serif;font-size:22px;font-weight:700">ملف طلبات الإنتاج</div>
     <div style="font-size:14px">${esc(dayLabel(day))}</div>
-    <div style="font-size:11px;color:#666">الطلبات المسجلة حتى 6:00 صباحًا + الطلبات المتأخرة المعتمدة من قسم الإنتاج · أُعد في ${esc(new Date().toLocaleString('ar'))}</div></div></div>
+    <div style="font-size:11px;color:#666">الطلبات المعتمدة من قسم الإنتاج فقط · أُعد في ${esc(new Date().toLocaleString('ar'))}</div></div></div>
   <div class="brk" style="display:flex;gap:10px;margin-bottom:16px">
     ${[['الطلبات في الملف',F.counted.length],['إجمالي الكمية',F.tq],['عدد الأصناف',F.rows.length],['بانتظار الموافقة',F.pend.length],['مرفوضة',F.rej.length]].map(([l,v])=>`<div style="flex:1;border:1px solid #d9d4c6;border-radius:8px;padding:8px 10px"><div style="font-size:11px;color:#666">${l}</div><div style="font-size:20px;font-weight:700">${fmt(v)}</div></div>`).join('')}</div>
   <div class="brk" style="font-size:15px;font-weight:700;margin:6px 0">الإجمالي حسب الصنف</div>
@@ -1438,7 +1438,7 @@ async function downloadOrdersPdf(){
   <tr class="brk"><td colspan="2" style="${td};font-weight:700;background:#faf7ef">الإجمالي</td><td style="${tn};font-weight:700;background:#faf7ef">${fmt(F.tq)}</td><td style="${tn};font-weight:700;background:#faf7ef">${fmt(F.counted.length)}</td></tr></tbody></table>
   <div class="brk" style="font-size:15px;font-weight:700;margin:6px 0">التفصيل</div>
   <table style="width:100%;border-collapse:collapse"><thead><tr class="brk"><th style="${th}">#</th><th style="${th}">وقت التسجيل</th><th style="${th}">الصنف</th><th style="${th};text-align:left">الكمية</th><th style="${th}">المندوب</th><th style="${th}">التوقيت والاعتماد</th><th style="${th}">ملاحظة</th></tr></thead><tbody>
-  ${o.map(x=>{const w=(x.window||'on')==='on',st=w?'في الموعد':'متأخر · '+APPR[x.approval||'pending'],c=isCounted(x);return `<tr class="brk" style="${c?'':'color:#888'}"><td style="${tn}">${x._n}</td><td style="${td};white-space:nowrap">${x.createdAt?esc(new Date(x.createdAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}</td><td style="${td}">${esc(pName(x.productId))}</td><td style="${tn}">${fmt(x.qty)}</td><td style="${td}">${esc(reqName(x))}</td><td style="${td}">${st}${c?'':' (خارج الإجمالي)'}</td><td style="${td}">${esc(x.note||'')}</td></tr>`}).join('')}
+  ${o.map(x=>{const w=(x.window||'on')==='on',st=(w?'في الموعد':'متأخر')+(ordAppr(x)?' · '+APPR[ordAppr(x)]:''),c=isCounted(x);return `<tr class="brk" style="${c?'':'color:#888'}"><td style="${tn}">${x._n}</td><td style="${td};white-space:nowrap">${x.createdAt?esc(new Date(x.createdAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}</td><td style="${td}">${esc(pName(x.productId))}</td><td style="${tn}">${fmt(x.qty)}</td><td style="${td}">${esc(reqName(x))}</td><td style="${td}">${st}${c?'':' (خارج الإجمالي)'}</td><td style="${td}">${esc(x.note||'')}</td></tr>`}).join('')}
   </tbody></table>
   <div class="brk" style="margin-top:22px;font-size:10px;color:#888;text-align:center">زيزكوكيز · دفتر الإنتاج اليومي</div>`;
   document.body.appendChild(W);
@@ -1461,20 +1461,28 @@ async function downloadOrders(){
   if(!downloads)return;
   let X;try{X=await loadXLSX()}catch(e){toast('تعذر تجهيز ملف Excel. تحقق من الاتصال وأعد المحاولة');return}
   const o=onDay('orders',day).map((x,i)=>({...x,_n:i+1})),F=orderFile(o);
-  const A=[[`ملف طلبات الإنتاج · ${dayLabel(day)}`],[`يشمل الطلبات المسجلة حتى 6:00 صباحًا والطلبات المتأخرة المعتمدة من قسم الإنتاج · أُعد في ${new Date().toLocaleString('ar')}`],[],
+  const A=[[`ملف طلبات الإنتاج · ${dayLabel(day)}`],[`يشمل الطلبات المعتمدة من قسم الإنتاج فقط · أُعد في ${new Date().toLocaleString('ar')}`],[],
     ['الإجمالي حسب الصنف'],['الصنف','الوحدة','الكمية الإجمالية','عدد الطلبات'],
     ...F.rows.map(r=>[pName(r.id),pUnit(r.id),r.q,r.n]),['الإجمالي','',F.tq,F.counted.length],[],
     ['التفصيل'],['رقم','وقت التسجيل','الصنف','الكمية','الوحدة','المندوب','التوقيت','الاعتماد','يدخل الإجمالي','حالة التنفيذ','ملاحظة'],
-    ...o.map(x=>[x._n,x.createdAt?new Date(x.createdAt).toLocaleString('ar'):'',pName(x.productId),num(x.qty),pUnit(x.productId),reqName(x),(x.window||'on')==='on'?'في الموعد':'متأخر',(x.window||'on')==='on'?'—':APPR[x.approval||'pending'],isCounted(x)?'نعم':'لا',STATUS[x.status]||STATUS.new,x.note||''])];
+    ...o.map(x=>[x._n,x.createdAt?new Date(x.createdAt).toLocaleString('ar'):'',pName(x.productId),num(x.qty),pUnit(x.productId),reqName(x),(x.window||'on')==='on'?'في الموعد':'متأخر',ordAppr(x)?APPR[ordAppr(x)]:'—',isCounted(x)?'نعم':'لا',STATUS[x.status]||STATUS.new,x.note||''])];
   const ws=X.utils.aoa_to_sheet(A);ws['!cols']=[{wch:30},{wch:22},{wch:30},{wch:10},{wch:10},{wch:26},{wch:12},{wch:22},{wch:12},{wch:14},{wch:28}];
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:8}}];
   const wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};X.utils.book_append_sheet(wb,ws,'طلبات '+day);
   const out=X.write(wb,{bookType:'xlsx',type:'array'});
   try{await downloads.save({filename:`طلبات-الإنتاج-${day}.xlsx`,data:new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code!=='dismissed'&&e.code!=='declined')toast('لم يكتمل التنزيل')}
 }
-const isCounted=x=>(x.window||'on')==='on'||x.approval==='ok';
+/* every new order waits for the production department; on-time orders saved before this rule carry no approval and stay counted */
+const ordAppr=x=>x.approval||((x.window||'on')==='on'?'':'pending');
+const isCounted=x=>ordAppr(x)===''||ordAppr(x)==='ok';
+/* approved orders that arrived (or were approved) after the day was transferred to the production calculation */
+function calcNewer(d){const c=calcDoc(d);return c?onDay('orders',d).filter(x=>isCounted(x)&&Math.max(num(x.createdAt),num(x.approvedAt))>num(c.transferredAt)):[]}
+const newerNote=d=>{const n=calcNewer(d).length;return n?`<div class="note">⚠️ ${fmt(n)} طلب معتمد دخل بعد تحويل الحسبة ولم يُحسب فيها. حدّثها من <a href="#orders">الطلبات اليومية</a>.</div>`:''};
+async function approveAllOrders(b){const L=orderFile(onDay('orders',day)).pend;if(!L.length||!canDo('approve'))return;b.disabled=true;let n=0;
+  for(const x of L){if(!await put('orders',{...x,approval:'ok',approvedBy:ME||'',approvedAt:Date.now()},{flow:true}))break;n++}
+  toast(n===L.length?`تم اعتماد ${n} طلب وأُضيفت إلى ملف اليوم`:`اعتُمد ${n} من ${L.length}. أعد المحاولة للباقي`);render()}
 const APPR={pending:'بانتظار موافقة الإنتاج',ok:'معتمد من الإنتاج',no:'مرفوض من الإنتاج'};
-function timingChip(x){const w=x.window||'on';if(w==='on')return '<span class="chip done">في الموعد</span>';const a=x.approval||'pending';return `<span class="chip ${a==='ok'?'new':a==='no'?'low':'prog'}">متأخر · ${APPR[a]}</span>${x.approvedBy&&a!=='pending'?`<br><span class="muted" style="font-size:.78rem">${esc(personName(x.approvedBy))} · ${timeOf(x.approvedAt)}</span>`:''}`}
+function timingChip(x){const w=x.window||'on';const a=ordAppr(x);if(!a)return '<span class="chip done">في الموعد</span>';return `<span class="chip ${a==='ok'?(w==='on'?'done':'new'):a==='no'?'low':'prog'}">${w==='on'?'في الموعد':'متأخر'} · ${APPR[a]}</span>${x.approvedBy&&a!=='pending'?`<br><span class="muted" style="font-size:.78rem">${esc(personName(x.approvedBy))} · ${timeOf(x.approvedAt)}</span>`:''}`}
 function orderFile(o){
   const counted=o.filter(isCounted), pend=o.filter(x=>!isCounted(x)&&(x.approval||'pending')==='pending'), rej=o.filter(x=>x.approval==='no');
   const T={};counted.forEach(x=>{const t=T[x.productId]=T[x.productId]||{id:x.productId,q:0,n:0};t.q+=num(x.qty);t.n++});
@@ -1483,7 +1491,7 @@ function orderFile(o){
 }
 function vOrders(){
   const o=onDay('orders',day).map((x,i)=>({...x,_n:i+1})), win=orderWindow(day), F=orderFile(o);
-  const winNote=win==='on'?`<div class="note info">استقبال طلبات يوم ${esc(dayLabel(day))} مفتوح حتى الساعة 6:00 صباحًا. الطلبات بعدها وحتى 4:00 مساءً تحتاج موافقة قسم الإنتاج.</div>`
+  const winNote=win==='on'?`<div class="note info">استقبال طلبات يوم ${esc(dayLabel(day))} مفتوح حتى الساعة 6:00 صباحًا، وبعدها وحتى 4:00 مساءً يُسجَّل الطلب متأخرًا. كل طلب يحتاج موافقة قسم الإنتاج قبل ما يدخل ملف اليوم.</div>`
     :win==='late'?`<div class="note">انتهى الموعد العادي (6:00 صباحًا). أي طلب جديد لهذا اليوم يُسجَّل متأخرًا ولا يدخل ملف الإنتاج حتى يوافق عليه قسم الإنتاج. يُغلق اليوم الساعة 4:00 مساءً.</div>`
     :`<div class="note">أُغلق استقبال طلبات هذا اليوم الساعة 4:00 مساءً. الطلبات الجديدة تُسجَّل على يوم ${esc(dayLabel(nextOpenDay()))}.</div>`;
   let h=noItems()+winNote+`<section class="sec"><div class="sechead"><h2>طلب منتج تام</h2><span class="sub">${esc(dayLabel(day))}</span></div>
@@ -1496,16 +1504,16 @@ function vOrders(){
   </form></section>`;
   h+=`<section class="sec card" style="gap:14px"><div class="sechead"><h2>ملف طلبات يوم ${esc(dayLabel(day))}</h2>
     <div class="actions">${(()=>{const c=calcDoc(day);if(!canDo('approve'))return c?`<span class="chip ${c.status==='approved'?'done':'prog'}">${c.status==='approved'?'حسبة الإنتاج معتمدة':'محوّلة لحسبة الإنتاج'}</span>`:'';
-      if(c&&c.status==='approved')return `<a class="sm iconbtn permlink" href="#calc">حسبة الإنتاج معتمدة ✓</a>`;
-      return `<button type="button" class="pri sm" id="toCalc"${F.rows.length?'':' disabled'}>${c?'تحديث حسبة الإنتاج':'تحويل إلى حسبة الإنتاج'}</button>`})()}${downloads?`<button type="button" class="sm" id="dlOrdersPdf"${o.length?'':' disabled'}>تنزيل الملف PDF</button><button type="button" class="sm" id="dlOrders"${o.length?'':' disabled'}>Excel</button>`:''}</div></div>
+      const nw=calcNewer(day).length;if(c&&c.status==='approved'&&!nw)return `<a class="sm iconbtn permlink" href="#calc">حسبة الإنتاج معتمدة ✓</a>`;
+      return `<button type="button" class="pri sm" id="toCalc"${F.rows.length?'':' disabled'}>${c?'تحديث حسبة الإنتاج'+(nw?` (${fmt(nw)} طلب جديد)`:''):'تحويل إلى حسبة الإنتاج'}</button>`})()}${downloads?`<button type="button" class="sm" id="dlOrdersPdf"${o.length?'':' disabled'}>تنزيل الملف PDF</button><button type="button" class="sm" id="dlOrders"${o.length?'':' disabled'}>Excel</button>`:''}</div></div>
     <div class="kpis"><div class="kpi"><span class="lb">${ic('orders')}الطلبات في الملف</span><span class="v">${fmt(F.counted.length)}</span><span class="s">${fmt(F.tq)} وحدة · ${fmt(F.rows.length)} صنف</span></div>
-    <div class="kpi"><span class="lb">بانتظار موافقة الإنتاج</span><span class="v">${fmt(F.pend.length)}</span><span class="s">لا تدخل الإجمالي حتى الموافقة</span></div>
+    <div class="kpi"><span class="lb">بانتظار موافقة الإنتاج</span><span class="v">${fmt(F.pend.length)}</span><span class="s">لا تدخل الإجمالي حتى الموافقة</span>${F.pend.length&&canDo('approve')?`<button type="button" class="sm pri wr" id="apprAll" style="margin-top:6px">اعتماد الكل (${fmt(F.pend.length)})</button>`:''}</div>
     <div class="kpi neg"><span class="lb">مرفوضة</span><span class="v">${fmt(F.rej.length)}</span></div></div>
     <h3>الإجمالي حسب الصنف</h3>
     ${tbl('<th>الصنف</th><th>الوحدة</th><th class="n">الكمية الإجمالية</th><th class="n">عدد الطلبات</th>',F.rows.map(r=>`<tr><td>${esc(pName(r.id))}</td><td>${esc(pUnit(r.id))}</td><td class="n"><b>${fmt(r.q)}</b></td><td class="n">${fmt(r.n)}</td></tr>`),F.rows.length?`<td colspan="2">الإجمالي</td><td class="n">${fmt(F.tq)}</td><td class="n">${fmt(F.counted.length)}</td>`:'','لا توجد طلبات معتمدة في ملف هذا اليوم بعد.')}
     <h3>التفصيل</h3>
-    ${tbl('<th>رقم</th><th>وقت التسجيل</th><th>الصنف</th><th class="n">الكمية</th><th>المندوب</th><th>التوقيت والاعتماد</th><th>حالة التنفيذ</th><th>ملاحظة</th><th></th>',o.map(x=>{const pend=(x.window||'on')==='late'&&(x.approval||'pending')==='pending';return `<tr${isCounted(x)?'':' style="opacity:.75"'}><td>${x._n}</td><td class="muted">${x.createdAt?new Date(x.createdAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="wrap">${esc(reqName(x))}</td>
-    <td>${timingChip(x)}${pend&&canDo('approve')?`<div class="actions wr" style="margin-top:6px"><button type="button" class="sm pri" data-appr="ok" data-id="${esc(x.id)}">موافقة الإنتاج</button><button type="button" class="sm" data-appr="no" data-id="${esc(x.id)}">رفض</button></div>`:''}</td>
+    ${tbl('<th>رقم</th><th>وقت التسجيل</th><th>الصنف</th><th class="n">الكمية</th><th>المندوب</th><th>التوقيت والاعتماد</th><th>حالة التنفيذ</th><th>ملاحظة</th><th></th>',o.map(x=>{const pend=!isCounted(x);return `<tr${isCounted(x)?'':' style="opacity:.75"'}><td>${x._n}</td><td class="muted">${x.createdAt?new Date(x.createdAt).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</td><td>${esc(pName(x.productId))}</td><td class="n">${fmt(x.qty)} <span class="muted">${esc(pUnit(x.productId))}</span></td><td class="wrap">${esc(reqName(x))}</td>
+    <td>${timingChip(x)}${pend&&canDo('approve')?`<div class="actions wr" style="margin-top:6px"><button type="button" class="sm pri" data-appr="ok" data-id="${esc(x.id)}">موافقة الإنتاج</button>${ordAppr(x)==='no'?'':`<button type="button" class="sm" data-appr="no" data-id="${esc(x.id)}">رفض</button>`}</div>`:''}</td>
     <td><select class="statussel wr" data-status="${esc(x.id)}" aria-label="حالة التنفيذ">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${x.status===k?' selected':''}>${v}</option>`).join('')}</select></td>
     <td class="wrap">${esc(x.note)}</td><td><div class="actions">${canDo('issues')?`<button type="button" class="sm wr" data-issue-for="${esc(x.id)}">صرف المواد</button>`:''}${myRole()!=='rep'||x.createdBy===ME?delBtn('orders',x.id):''}${fixBtn('orders',x)}</div></td></tr>`}),'','لا توجد طلبات مسجلة لهذا اليوم. سجّل أول طلب من النموذج أعلاه.')}
   </section>`;
@@ -1877,7 +1885,7 @@ const calcDoc=d=>S.calcs.find(x=>x.id==='calc-'+d);
 async function transferToCalc(){
   const o=onDay('orders',day),F=orderFile(o);
   if(!F.rows.length){toast('لا توجد طلبات معتمدة في ملف هذا اليوم');return}
-  const ex=calcDoc(day);if(ex&&ex.status==='approved'){toast('حسبة هذا اليوم معتمدة ولا يمكن تعديلها');return}
+  const ex=calcDoc(day);if(ex&&ex.status==='approved'&&!calcNewer(day).length){toast('حسبة هذا اليوم معتمدة ولا يمكن تعديلها');return}
   const rec={id:'calc-'+day,date:day,status:'pending',createdAt:ex?ex.createdAt:Date.now(),
     lines:F.rows.map(r=>({p:r.id,q:r.q})),
     detail:F.counted.map(x=>({rep:x.user||'',repName:reqName(x)||'بدون مندوب',p:x.productId,q:num(x.qty),note:x.note||'',t:x.createdAt||0,late:(x.window||'on')!=='on'})),
@@ -1904,7 +1912,8 @@ function calcPanel(){
       ${!appr&&canDo('approve')?`<button type="button" class="pri sm" id="approveCalc">اعتماد الحسبة</button>`:''}
       ${canDo('issues')?`<button type="button" class="sm" id="calcToIssue">صرف المواد</button>`:''}
       <button type="button" class="sm" id="calcLoad">فتح في الحاسبة</button></div></div>
-    <span class="muted" style="font-size:.85rem">حوّلها ${esc(personName(c.transferredBy))} · ${when(c.transferredAt)}${appr?` · اعتمدها <b>${esc(personName(c.approvedBy))}</b> · ${when(c.approvedAt)}`:''}${c.excluded?` · ${fmt(c.excluded)} طلب متأخر غير معتمد لم يدخل`:''}</span>
+    <span class="muted" style="font-size:.85rem">حوّلها ${esc(personName(c.transferredBy))} · ${when(c.transferredAt)}${appr?` · اعتمدها <b>${esc(personName(c.approvedBy))}</b> · ${when(c.approvedAt)}`:''}${c.excluded?` · ${fmt(c.excluded)} طلب غير معتمد لم يدخل`:''}</span>
+    ${newerNote(day)}
     ${miss.length?`<div class="note">أصناف بلا تركيبة لم تدخل في حساب المواد: ${esc(miss.join('، '))}. <a href="#recipes">أضفها من وصفات المنتجات</a></div>`:''}
     ${ck?'':`<div class="kpis"><div class="kpi"><span class="lb">${ic('orders')}الصواني</span><span class="v">${fmt(trays)}</span><span class="s">${fmt(snap.tray)} حبة للصينية</span></div>
       <div class="kpi"><span class="lb">${ic('issue')}وزن المواد</span><span class="v">${kg(totG)} كجم</span></div></div>`}
@@ -2371,12 +2380,11 @@ document.addEventListener('submit',async e=>{
     if(!val('o-c')){toast('اختر المندوب صاحب الطلب');return}
     let d=day,w=orderWindow(d);
     if(w==='closed'){d=nextOpenDay();w=orderWindow(d)}
-    const rec={date:d,productId:p,qty:q,user:val('o-c'),note:val('o-n'),status:'new',window:w==='on'?'on':'late',createdBy:ME||''};
-    if(rec.window==='late')rec.approval='pending';
+    const rec={date:d,productId:p,qty:q,user:val('o-c'),note:val('o-n'),status:'new',window:w==='on'?'on':'late',createdBy:ME||'',approval:'pending'};
     clear(['o-q','o-n']);
     if(await put('orders',rec)){
       if(d!==day){day=d;$('#day').value=d;render();toast('أُغلق يوم الطلب الساعة 4 مساءً، فسُجّل الطلب على يوم '+dayLabel(d))}
-      else toast(rec.window==='on'?'تم تسجيل الطلب في ملف اليوم':'تم تسجيل الطلب متأخرًا وينتظر موافقة قسم الإنتاج');
+      else toast(rec.window==='on'?'تم تسجيل الطلب وينتظر موافقة قسم الإنتاج':'تم تسجيل الطلب متأخرًا وينتظر موافقة قسم الإنتاج');
     }
   }
   if(f==='fIssue'){
@@ -2564,6 +2572,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='logout'){lockNow(true);return}
   if(b.id==='dlOrders'){downloadOrders();return}
   if(b.id==='dlOrdersPdf'){b.disabled=true;const t0=b.textContent;b.textContent='جارٍ تجهيز الملف…';downloadOrdersPdf().finally(()=>{b.disabled=false;b.textContent=t0});return}
+  if(b.id==='apprAll'){await approveAllOrders(b);return}
   if(b.dataset.appr){const x=byId('orders',b.dataset.id);if(!x)return;if(await put('orders',{...x,approval:b.dataset.appr,approvedBy:ME||'',approvedAt:Date.now()},{flow:true}))toast(b.dataset.appr==='ok'?'تمت الموافقة وأُضيف الطلب إلى ملف اليوم':'تم رفض الطلب');return}
   if(b.dataset.ifilter){draft.itemFilter=b.dataset.ifilter;render();return}
   if(b.dataset.itembom){draft.itemBom=draft.itemBom===b.dataset.itembom?'':b.dataset.itembom;document.querySelectorAll('#main [id^="rcp-n-"],#main [id^="rcp-q-"],#main [id^="rcc-"]').forEach(x=>x.removeAttribute('id'));render();return}

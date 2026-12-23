@@ -78,7 +78,10 @@ function rcpStepBar(){const c=calcDoc(day),F=orderFile(onDay('orders',day)),is=o
 /* the daily production page: what is made today and the ingredients it needs */
 function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),tot=R.mats.reduce((a,m)=>a+m.g,0),pcs=R.prods.reduce((a,x)=>a+x.q,0),trays=R.prods.reduce((a,x)=>a+x.traysUp,0);
   let h=`<div class="sechead"><h2>الإنتاج اليومي · ${esc(dayLabel(day))}</h2><span class="sub">${src?`المصدر: ${esc(src)}`:''}</span></div>`;
-  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد تحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`;
+  const wait=orderFile(onDay('orders',day)).pend.length;
+  if(wait)h+=`<div class="note">${fmt(wait)} طلب بانتظار موافقة الإنتاج ولم يدخل هنا. <a href="#orders">افتح الطلبات اليومية</a></div>`;
+  h+=newerNote(day);
+  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد موافقة الإنتاج عليها وتحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`;
   h+=rcpStepBar();
   h+=`<div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}المنتجات</span><span class="v">${fmt(R.prods.length)}</span></div>
   <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>
