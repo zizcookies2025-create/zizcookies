@@ -21,6 +21,11 @@ function stkBalCell(x){
   if(!p)return '<span class="muted" title="الصنف ما يتتبّع مخزون في دفترة">—</span>';
   const parts=STK.stores.map(s=>[s.name,p.bal[s.id]||0]).filter(a=>Math.abs(a[1])>0.0001),tot=parts.reduce((a,b)=>a+b[1],0);
   return `<b style="color:${tot<0?'var(--bad,#b3261e)':'inherit'}">${fmt(tot)}</b>${parts.length>1||(parts.length===1&&tot<0)?`<br><small class="muted">${parts.map(a=>esc(a[0])+' '+fmt(a[1])).join(' · ')}</small>`:parts.length===1?`<br><small class="muted">${esc(parts[0][0])}</small>`:''}`}
+/* only items that have a balance are listed, unless the user asks for all of them or searches by name */
+const stkHas=v=>Math.abs(num(v))>0.004;
+const stkAllBtn=()=>`<button type="button" class="sm" data-stkall="1">${draft.stkAll?'📦 اللي لها رصيد فقط':'إظهار كل الأصناف'}</button>`;
+function stkShown(x){if(draft.stkAll||!STK||!stkCan()||!x.daftraId||draft.itemFilter==='inactive')return true;
+  const p=STK.products.find(q=>q.id===+x.daftraId);return !!p&&Object.values(p.bal).some(stkHas)}
 const stkBalNote=()=>!stkCan()?'':`<span class="actions"><small class="muted">${STK?'رصيد المخزون من دفترة · آخر تحديث '+new Date(STK.at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):stkLoading?'⏳ جارٍ تحميل الأرصدة من دفترة…':''}</small><button type="button" class="sm" data-stkload="1"${stkLoading?' disabled':''}>🔄 تحديث الأرصدة</button></span>`;
 /* finished products (the app's own products list) in each Daftra warehouse, only those that have a balance */
 function finStockBlock(){
@@ -40,7 +45,7 @@ function vStock(){
   if(!stkCan())return '<div class="note">الجرد للمالك والمدير والإنتاج والمحاسبة.</div>';
   if(!STK&&!stkLoading&&!stkFailed)setTimeout(()=>stkLoad(false),0);
   const st=+draft.stkStore,C=stkCounts(),q=String(draft.stkQ||'').trim();
-  const prods=STK?STK.products.filter(p=>!q||p.name.includes(q)||String(p.code).includes(q)):[];
+  const prods=STK?STK.products.filter(p=>q?p.name.includes(q)||String(p.code).includes(q):draft.stkAll||stkHas(p.bal[st])||(C[p.id]!==undefined&&C[p.id]!=='')):[];
   const entered=STK?STK.products.filter(p=>C[p.id]!==undefined&&C[p.id]!==''):[];
   const diffs=entered.filter(p=>Math.abs(num(C[p.id])-(p.bal[st]||0))>0.0001),val=diffs.reduce((a,p)=>a+(num(C[p.id])-(p.bal[st]||0))*p.cost,0);
   const list=[...S.stock].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
@@ -50,7 +55,7 @@ function vStock(){
     ${prods.map(p=>{const sys=p.bal[st]||0,v=C[p.id],has=v!==undefined&&v!=='',d=has?num(v)-sys:0;return `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">${esc(p.name)}${p.code?` <small class="muted">#${esc(p.code)}</small>`:''}</td>
       <td style="padding:6px 8px;text-align:center">${fmt(sys)}</td>
       <td style="padding:4px 8px;text-align:center"><input id="sk-${p.id}" data-stkc="${p.id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(has?v:'')}" placeholder="—" aria-label="الكمية الفعلية لـ ${esc(p.name)}" style="width:96px;text-align:center"></td>
-      <td style="padding:6px 8px;text-align:center;font-weight:700;color:${!has||Math.abs(d)<0.0001?'var(--muted)':d>0?'var(--good)':'var(--bad,#b3261e)'}">${!has?'':Math.abs(d)<0.0001?'✓':(d>0?'+':'')+fmt(d)}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted" style="padding:10px">ما فيه أصناف مطابقة للبحث</td></tr>'}
+      <td style="padding:6px 8px;text-align:center;font-weight:700;color:${!has||Math.abs(d)<0.0001?'var(--muted)':d>0?'var(--good)':'var(--bad,#b3261e)'}">${!has?'':Math.abs(d)<0.0001?'✓':(d>0?'+':'')+fmt(d)}</td></tr>`}).join('')||`<tr><td colspan="4" class="muted" style="padding:10px">${q?'ما فيه أصناف مطابقة للبحث':'ما فيه أصناف لها رصيد في هذا المستودع'}</td></tr>`}
     </tbody></table></div>`;
   return `<div class="sechead"><h2>📦 الجرد والمخزون</h2><span class="sub">رصيد كل صنف من دفترة، وتكتب الكمية الفعلية، والفرق يتسجّل في دفترة بعد اعتماد الإدارة</span></div>
   <div class="kpis"><div class="kpi" style="--c:var(--accent)"><span class="lb">أصناف مجرودة الآن</span><span class="v">${fmt(entered.length)}</span><span class="s">منها ${fmt(diffs.length)} فيها فرق</span></div>
@@ -61,6 +66,7 @@ function vStock(){
    <div class="entry card">
     <div class="fld"><label for="stk-s">المستودع</label><select id="stk-s">${STK?STK.stores.map(s=>`<option value="${s.id}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join(''):'<option>…</option>'}</select></div>
     <div class="fld"><label for="stk-q">بحث</label><input id="stk-q" value="${esc(draft.stkQ||'')}" placeholder="اسم الصنف أو الكود"></div>
+    <div class="actions" style="grid-column:1/-1;justify-content:space-between"><span class="muted" style="font-size:.88rem">${!STK?'':q?`نتائج البحث: ${fmt(prods.length)} صنف`:draft.stkAll?`كل الأصناف: ${fmt(prods.length)}`:`الأصناف اللي لها رصيد في هذا المستودع: ${fmt(prods.length)}`}</span>${stkAllBtn()}</div>
     <div style="grid-column:1/-1">${table}<small class="muted">اكتب الكمية الفعلية بس للأصناف اللي جردتها. الصنف الفاضي ما يتغيّر.</small></div>
     <div class="fld" style="grid-column:1/-1"><label for="stk-n">ملاحظات</label><input id="stk-n" value="${esc(draft.stkNote||'')}" placeholder="مثال: جرد نهاية الشهر"></div>
     <div class="actions" style="grid-column:1/-1;justify-content:space-between"><button type="button" class="sm ghost" data-stkclear="1">مسح الكميات</button>
@@ -115,6 +121,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='stk-s'){draft
   if(t.dataset&&t.dataset.stkc!==undefined)render()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;
   if(b.dataset.stkload){stkLoad(true);return}
+  if(b.dataset.stkall){draft.stkAll=!draft.stkAll;document.querySelectorAll('[id^="sk-"]').forEach(el=>el.removeAttribute('id'));render();return}
   if(b.dataset.stksave){stkSave();return}
   if(b.dataset.stkclear){if(confirm('مسح كل الكميات المكتوبة لهذا المستودع؟')){draft.stkC[String(draft.stkStore)]={};document.querySelectorAll('[id^="sk-"]').forEach(el=>el.removeAttribute('id'));render()}return}
   if(b.dataset.stkapply){stkDecide(b.dataset.stkapply,true);return}
