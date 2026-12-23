@@ -285,6 +285,7 @@ body{margin:0;font-size:14px}
 <script src="rep-alert.js"></script>
 <script src="recipes.js"></script>
 <script src="orders.js"></script>
+<script src="push.js"></script>
 <script src="clients.js"></script><script src="groups.js"></script><script src="repclients.js"></script><script src="leads.js"></script><script src="skins.js"></script>
 <script>
 const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock','leads','transfers'];
@@ -1256,7 +1257,7 @@ async function startData(session){
   unlock();
   syncDaftraSamples();pullDaftraSamples(false);
   setTimeout(fixSysOwners,2500);
-  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);setTimeout(rcAlert,7000);setTimeout(ordAlert,3000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();rcAlert();fixSysOwners();render()},30*60e3);
+  chgReportAlert();setTimeout(deptReportAlert,4000);setTimeout(repTargetAlert,5000);setTimeout(rcAlert,7000);setTimeout(ordAlert,3000);setTimeout(pushOn,4000);clearInterval(window._chgRepT);window._chgRepT=setInterval(()=>{chgReportAlert();deptReportAlert();repTargetAlert();rcAlert();fixSysOwners();render()},30*60e3);
 }
 /* ---------- samples alert: the general manager hears about every new sample at once and approves it ---------- */
 const pendingSamples=()=>S.changes.filter(c=>c.kind==='sample'&&c.status==='pending');
@@ -2174,6 +2175,7 @@ async function submitAuth(id){
 async function lockNow(byUser){
   if(!SB)return;
   SIGNOUT_MSG=byUser?{title:'تم تسجيل الخروج',text:'سجّل الدخول للعودة إلى التطبيق'}:{title:'انتهت الجلسة',text:`خرجت تلقائيًا بعد ${idleMin()>=60?idleMin()/60+' ساعة':idleMin()+' دقيقة'} بدون نشاط`};
+  if(byUser)await pushOff(); /* the automatic sign-out keeps the phone's alerts on */
   await SB.auth.signOut();
 }
 setInterval(()=>{if(LOCKED||mode!=='cloud')return;if(Date.now()-lastAct>idleMin()*60e3)lockNow(false)},20000);
@@ -2514,7 +2516,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='approveAllPosts'){if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='تأكيد اعتماد الكل';setTimeout(()=>{if(b.isConnected)b.classList.remove('armed')},4000);return}
     b.disabled=true;let n=0;for(const c of S.changes.filter(c=>c.kind==='publish'&&c.status==='pending')){if(await rawPut('changes',{...c,status:'approved',decidedBy:ME,decidedAt:Date.now()}))n++}toast(`تم اعتماد ${n} منشور للنشر`);return}
   if(b.dataset.sampper){draft.sampPeriod=b.dataset.sampper;render();return}
-  if(b.id==='notifOn'){try{const p=await Notification.requestPermission();if(p==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('🔔 تم تفعيل التنبيهات',{body:'بيوصلك تنبيه مع كل عينة جديدة',icon:'icon-192.png'})).catch(()=>{});toast('تم تفعيل التنبيهات')}else toast('ما تم السماح بالتنبيهات. تقدر تفعّلها من إعدادات المتصفح')}catch(e){toast('جهازك ما يدعم التنبيهات')}render();return}
+  if(b.id==='notifOn'){try{const p=await Notification.requestPermission();if(p==='granted'){toast('تم تفعيل التنبيهات');pushOn().then(ok=>{if(!ok)navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('🔔 تم تفعيل التنبيهات',{body:'توصلك والتطبيق مفتوح',icon:'icon-192.png'})).catch(()=>{})})}else toast('ما تم السماح بالتنبيهات. تقدر تفعّلها من إعدادات المتصفح')}catch(e){toast('جهازك ما يدعم التنبيهات')}render();return}
   if(b.dataset.isgran){draft.isGran=b.dataset.isgran;render();return}
   if(b.dataset.ismetric){draft.isMetric=b.dataset.ismetric;render();return}
   if(b.dataset.isvat){draft.isVat=draft.isVat==='ex'?'in':'ex';render();return}

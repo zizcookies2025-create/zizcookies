@@ -1,5 +1,12 @@
 // زيزكوكيز · يحفظ واجهة التطبيق ليفتح بسرعة، والبيانات تأتي دائمًا من الخادم
-const CACHE = 'ziz-shell-v46';
+const CACHE = 'ziz-shell-v47';
+
+// تنبيه جاي من الخادم والتطبيق مقفول
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch (_) { /* no text */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'زيزكوكيز', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'push', data: { url: d.url || './' } }));
+});
 
 // الضغط على التنبيه يفتح التطبيق على صفحة الاعتماد
 self.addEventListener('notificationclick', e => {
@@ -11,7 +18,7 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow(url);
   }));
 });
-const SHELL = ['./', './index.html', './config.js', './quality.js', './purchases.js', './transfers.js', './stock.js', './rep-alert.js', './recipes.js', './orders.js', './clients.js','./groups.js','./repclients.js','./leads.js','./skins.js', './logo.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './manifest.webmanifest'];
+const SHELL = ['./', './index.html', './config.js', './quality.js', './purchases.js', './transfers.js', './stock.js', './rep-alert.js', './recipes.js', './orders.js', './push.js', './clients.js','./groups.js','./repclients.js','./leads.js','./skins.js', './logo.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
