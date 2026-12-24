@@ -135,11 +135,13 @@ async function savePurchase(){
     draft.purLines=[{p:'',q:'',pr:''}];draft.purPhoto='';draft.purRead=null;draft.purPay='';draft.purFrom='';draft.purForm=false;clear(['pu-s','pu-n','pu-x']);skipRestore=true;
     toast(`✓ تسجّلت في دفترة${data.daftraNo?' برقم '+data.daftraNo:''} · ${fmt(data.total)} ر.س${short?' · ⚠️ السداد ما اكتمل، راجعه في دفترة':''}`);
   }catch(e){toast(purErr())}finally{purBusy=false;try{await loadAll()}catch(e){}render()}}
-async function purShowPhoto(id){const x=byId('purchases',id);toast('⏳ جارٍ فتح الصورة…');
-  try{const {data,error}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(error||!data||!data.ok){toast('تعذّر فتح الصورة');return}
-    const url=esc(sbU(data.url)),pdf=x&&purIsPdf(x.photo),d=document.createElement('div');d.id='purView';d.setAttribute('role','dialog');d.setAttribute('aria-label','صورة الفاتورة');
+async function purShowPhoto(id){const x=byId('purchases',id);picOpen('daftra-purchase',id,x&&x.photo,'صورة الفاتورة')}
+/* photo viewer inside the app (phones block a window opened after a wait) · used by purchases and transfers */
+async function picOpen(fn,id,path,title){toast('⏳ جارٍ فتح الصورة…');
+  try{const {data,error}=await SB.functions.invoke(fn,{body:{action:'photo',id}});if(error||!data||!data.ok){toast('تعذّر فتح الصورة');return}
+    const url=esc(sbU(data.url)),pdf=purIsPdf(path),d=document.createElement('div');d.id='purView';d.setAttribute('role','dialog');d.setAttribute('aria-label',title);
     d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;gap:10px;padding:12px;padding-top:calc(12px + env(safe-area-inset-top))';
-    d.innerHTML=`<div style="display:flex;gap:8px;justify-content:space-between"><button type="button" data-purclose="1">✕ إغلاق</button><a href="${url}" target="_blank" rel="noopener" style="color:#fff;padding:8px">فتح الملف ↗</a></div><div style="flex:1;overflow:auto;text-align:center">${pdf?`<p style="color:#fff">اضغط «فتح الملف» لعرض ملف PDF</p>`:`<img src="${url}" alt="صورة الفاتورة" style="max-width:100%">`}</div>`;
+    d.innerHTML=`<div style="display:flex;gap:8px;justify-content:space-between"><button type="button" data-purclose="1">✕ إغلاق</button><a href="${url}" target="_blank" rel="noopener" style="color:#fff;padding:8px">فتح الملف ↗</a></div><div style="flex:1;overflow:auto;text-align:center">${pdf?`<p style="color:#fff">اضغط «فتح الملف» لعرض ملف PDF</p>`:`<img src="${url}" alt="${esc(title)}" style="max-width:100%">`}</div>`;
     document.getElementById('purView')?.remove();document.body.appendChild(d)}catch(e){toast('تعذّر فتح الصورة')}}
 async function purPrint(id){const x=byId('purchases',id);if(!x)return;let img='';
   if(x.photo&&!purIsPdf(x.photo)){try{const {data}=await SB.functions.invoke('daftra-purchase',{body:{action:'photo',id}});if(data&&data.ok)img=sbU(data.url)}catch(e){}}
