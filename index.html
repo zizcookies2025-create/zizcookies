@@ -275,7 +275,7 @@ body{margin:0;font-size:14px}
 <main class="wrap" id="main"></main>
 <div class="toast" id="toast" hidden></div>
 <div id="tip" hidden></div>
-<div id="lock" hidden><div class="lockbox"><img src="logo.png" alt="" width="84" height="84" style="border-radius:50%;background:#fff"><div id="lockBody" class="lockbody"></div></div></div>
+<div id="lock" hidden><div class="lockbox"><img src="logo.png" alt="" width="84" height="84" style="border-radius:50%;background:#fff"><div id="lockSkins" class="lk-lock" hidden></div><div id="lockBody" class="lockbody"></div></div></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
@@ -2142,6 +2142,7 @@ function showAuth(state,msg){
   else if(state==='recover'||state==='newpw')h=`<h2>كلمة مرور جديدة</h2><p class="muted">اختر كلمة مرور من 6 خانات على الأقل.</p>
     <form id="fNewPw">${pw('au-pass','كلمة المرور الجديدة','new-password')}${pw('au-pass2','أعد كتابة كلمة المرور','new-password')}${err}<button class="pri" type="submit">حفظ كلمة المرور</button></form>
     ${state==='newpw'?'<button type="button" class="linkbtn" id="cancelNewPw">إلغاء</button>':''}`;
+  if(typeof lookLogin==='function')lookLogin(state==='login');
   $('#lockBody').innerHTML=h;const f=$('#lockBody input:not([value]):not([type=hidden]), #lockBody input[value=""]')||$('#lockBody input');if(f)f.focus();
 }
 function unlock(){AUTH='ok';LOCKED=false;lastAct=Date.now();$('#lock').hidden=true;render()}

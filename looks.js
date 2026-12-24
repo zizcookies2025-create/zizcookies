@@ -71,6 +71,7 @@ function lookHome(){
 
 /* bottom bar (phones): day, production, the assistant, money, more */
 function lookNav(){
+  lookFirst();
   let n=document.getElementById('lkNav');const ok=lkOn()&&!LOCKED&&mode==='cloud'&&MYPROFILE&&MYPROFILE.role!=='none';
   document.body.classList.toggle('lk-nav',!!ok);document.body.classList.toggle('lk-home',!!ok&&view==='today');
   if(!ok){if(n)n.remove();lkSheet(false);return}
@@ -104,3 +105,26 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const x=t.closest('[data-lkx]');if(x){const id=x.dataset.lkx;lkSheet(false);if(id!=='close'){const b=document.getElementById(id);if(b)b.click()}else document.getElementById('lkMore')?.focus();return}
   if(t.id==='lkSheet'||t.closest('#lkSheet a'))lkSheet(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('lkSheet')){lkSheet(false);document.getElementById('lkMore')?.focus()}});
+
+/* choosing the look when you come in: small cards on the login page, and once on a device that never chose */
+const LK_PICKED='ziz-skin-picked',lkPicked=()=>{try{return !!(localStorage.getItem(LK_PICKED)||localStorage.getItem('ziz-skin'))}catch(e){return true}};
+const lkMark=()=>{try{localStorage.setItem(LK_PICKED,'1')}catch(e){}};
+const LK_PIC={gold:'look-cookie-1.jpg',cocoa:'look-cookie-2.jpg',pist:'look-bitfor.jpg'};
+/* a tiny picture of each look: background, card and accent colours */
+const LK_MINI={'':['#f2f4f3','#fff','#0e6b5a','#17211f'],night:['#0d1220','#161d31','#e8c27a','#eef1f7'],bakery:['#fbf5ec','#fff','#7a3e1d','#3a2416'],bold:['#f6f6f4','#fff','#f97316','#1f1f1f'],
+  gold:['#fff','#f6f3ec','#c9971c','#241c14'],cocoa:['#26130d','#3a2017','#eeb765','#fbeedd'],pist:['#fffaf2','#f29a3f','#6b1420','#3b0f14'],ask:['#fff','#f5f1f1','#6b1420','#1d1416']};
+const lkCards=()=>{const c=document.documentElement.dataset.skin||'';
+  return [...zizSkins.list].sort((a,b)=>(b.bar?1:0)-(a.bar?1:0)).map(k=>{const m=LK_MINI[k.id],p=LK_PIC[k.id];
+    return `<button type="button" class="lk-card" data-lkpick="${k.id}" aria-pressed="${k.id===c}"><span class="lk-mini" aria-hidden="true" style="background:${m[0]}">${p?`<i class="p ${k.id}" style="background-image:url(${p})"></i>`:`<i class="b" style="background:${m[2]}"></i>`}<i class="n" style="background:${m[3]}"></i><span><i style="background:${m[1]}"></i><i style="background:${m[2]}"></i></span></span>${k.name}</button>`}).join('')};
+function lookLogin(show){const b=document.getElementById('lockSkins');if(!b)return;b.hidden=!show;if(show)b.innerHTML=`<b>اختر شكل التطبيق</b><div class="lk-cards">${lkCards()}</div>`}
+function lookFirst(){
+  if(LOCKED||mode!=='cloud'||!MYPROFILE||MYPROFILE.role==='none'||lkPicked()||document.getElementById('lkPick'))return;
+  const d=document.createElement('div');d.id='lkPick';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','lkPickT');
+  d.innerHTML=`<div class="lk-pbox"><h2 id="lkPickT">اختر شكل التطبيق</h2><p>اضغط أي شكل وشوفه، وتقدر تغيّره بعدين.</p><div class="lk-cards">${lkCards()}</div><button type="button" class="pri" id="lkPickOk">دخول بهذا الشكل</button></div>`;
+  document.body.appendChild(d);document.getElementById('lkPickOk').focus()}
+function lkPickDone(){const d=document.getElementById('lkPick');if(d){lkMark();d.remove();window.scrollTo({top:0})}}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const p=t.closest('[data-lkpick]');if(p){const id=p.dataset.lkpick;if(p.closest('#lockSkins'))lkMark();zizSkins.apply(id);
+    document.querySelectorAll('[data-lkpick]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.lkpick===id)));return}
+  if(t.closest('#lkPickOk'))lkPickDone()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lkPickDone()});
