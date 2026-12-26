@@ -1,8 +1,8 @@
 // زيزكوكيز · فريق المبيعات: عملاء جدد
 // البحث في المصادر (خرائط قوقل، انستقرام، قوقل) → تسجيل العميل المحتمل → رسالة مخصصة جاهزة
-// (واتساب، إيميل، مكالمة) يرسلها المندوب بنفسه بضغطة → متابعة الحالة. والبروفايل الموحد لكل القنوات برقم التواصل.
+// (واتساب، إيميل، مكالمة) يرسلها المندوب بنفسه بضغطة → متابعة الحالة.
 // المجموعة leads في جدول docs. يُحمَّل قبل الكود الرئيسي ويستخدم دواله المشتركة (S, draft, esc, fmt, tbl, put, del, toast, ME, userName, render…) وقت التشغيل.
-const LD_PHONE='0555004374', LD_WA='966555004374';
+const LD_PHONE='0555004374';
 const LD_ST={new:['جديد','#64748b'],contacted:['تم التواصل','#0e7490'],replied:['رد علينا','#7c3aed'],sample:['استلم عينة','#b45309'],won:['صار عميل','#15803d'],lost:['غير مهتم','#b91c1c']};
 const LD_TYPES={cafe:'كافيه',shop:'محل حلويات',market:'سوبرماركت / بقالة',roast:'محمصة',hotel:'فندق / مطعم',office:'شركة / مكتب',other:'أخرى'};
 const LD_SRC={maps:'خرائط قوقل',insta:'انستقرام',tiktok:'تيك توك',google:'بحث قوقل',ref:'توصية عميل',visit:'زيارة ميدانية',expo:'معرض / فعالية',other:'أخرى'};
@@ -19,15 +19,6 @@ function ldMsg(x,kind){
   if(kind==='call')return `السلام عليكم، معك ${who} من مصنع إمداد الحلوى للحلويات.\nأكلم ${n}؟ نوفّر لكم ${off} بأسعار الجملة، ونوصّل لكم.\nأقدر أرسل لكم عينة تتذوقونها؟ ومتى الوقت المناسب أمرّ عليكم؟\nللطلب والاستفسار: ${LD_PHONE}`;
   return `السلام عليكم ${n} 🌷\nمعك ${who} من مصنع إمداد الحلوى للحلويات.\nنوفّر لكم ${off}، بأسعار الجملة مع التوصيل.\nيسعدنا نرسل لكم عينة للتذوق 🍪\nللطلب والاستفسار واتساب أو اتصال: ${LD_PHONE}`;
 }
-const LD_BIO={
-  insta:['انستقرام','مصنع إمداد الحلوى للحلويات 🍪\nكوكيز وبيتفور طازج يومياً\nجملة وتجزئة · توصيل · عينات للمحلات والكافيهات\n📞 واتساب واتصال: '+LD_PHONE+'\nwa.me/'+LD_WA],
-  tiktok:['تيك توك','كوكيز وبيتفور طازج 🍪 جملة وتجزئة\nللطلب: '+LD_PHONE],
-  snap:['سناب شات','مصنع إمداد الحلوى للحلويات 🍪 كوكيز وبيتفور طازج\nللطلب واتساب: '+LD_PHONE],
-  x:['إكس (تويتر)','مصنع إمداد الحلوى للحلويات 🍪 جملة للمحلات والكافيهات وتجزئة · توصيل · للطلب: '+LD_PHONE+' · wa.me/'+LD_WA],
-  gbp:['قوقل (الملف التجاري)','مصنع إمداد الحلوى للحلويات. نخبز يومياً بوكس الكلاسيك والميكس والبايتس والبيتفور الفاخر، ونورّد بالجملة للمحلات والكافيهات والسوبرماركت مع التوصيل، ونستقبل طلبات التجزئة والمناسبات. للطلب والاستفسار: '+LD_PHONE],
-  wab:['واتساب للأعمال','مصنع إمداد الحلوى للحلويات 🍪 كوكيز وبيتفور طازج · جملة وتجزئة · توصيل. أرسل لنا طلبك هنا أو اتصل: '+LD_PHONE],
-  sig:['توقيع الإيميل','مصنع إمداد الحلوى للحلويات\nواتساب واتصال: '+LD_PHONE+' · wa.me/'+LD_WA]
-};
 /* quick searches in the sources; the rep opens them and adds the shops found */
 function ldSources(){const c=ldKey(draft.ldCity||'جدة'),Q=['كافيهات','محلات حلويات','سوبرماركت','محامص','فنادق','مطاعم'];
   const maps=q=>'https://www.google.com/maps/search/'+encodeURIComponent(q+' '+c),g=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
@@ -91,9 +82,7 @@ function vLeads(){
    <label>ملاحظات <input id="ld-o" placeholder="صاحب المحل أبو فهد، يفتح 4 العصر"></label></div>
   ${dupMsg}<div style="display:flex;margin-top:8px"><button type="button" class="pri" id="ldAdd">إضافة العميل</button></div></section>
   <section class="sec"><div class="sechead"><h3>📋 العملاء المحتملين</h3><input id="ld-q" type="search" placeholder="🔍 ابحث بالاسم أو المدينة أو الجوال" value="${esc(draft.ldQ||'')}" style="max-width:260px"></div>
-  ${L.length?tbl('<th>العميل</th><th>الحالة</th><th>المندوب</th><th>تواصل</th>',L.map(ldRow),'',''):'<p class="muted">ما فيه عملاء بهذا الفلتر. ابدأ من «البحث في المصادر» فوق.</p>'}</section>
-  <section class="sec"><div class="sechead"><h3>🪪 البروفايل في كل القنوات</h3><span class="sub">نص موحد برقم التواصل ${LD_PHONE}. انسخه والصقه في البايو أو الوصف لكل قناة</span></div>
-  ${Object.entries(LD_BIO).map(([k,[t,v]])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>${t}</b><button type="button" class="sm ghost" data-ldbio="${k}">نسخ</button></div><div style="white-space:pre-line;font-size:.88rem">${esc(v)}</div></div>`).join('')}</section>`;
+  ${L.length?tbl('<th>العميل</th><th>الحالة</th><th>المندوب</th><th>تواصل</th>',L.map(ldRow),'',''):'<p class="muted">ما فيه عملاء بهذا الفلتر. ابدأ من «البحث في المصادر» فوق.</p>'}</section>`;
 }
 async function ldCopy(t){try{await navigator.clipboard.writeText(t);toast('تم النسخ')}catch(e){toast('تعذر النسخ، انسخه يدوياً')}}
 async function ldLog(x,ch,extra){const log=(x.log||[]).concat([{at:Date.now(),ch,by:ME}]);
@@ -104,12 +93,11 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!t.id)return;
   if(t.id==='ld-n'||t.id==='ld-p'){const n=document.getElementById('ld-n'),p=document.getElementById('ld-p');const d=ldDup(n&&n.value,p&&p.value);if(d!==(draft.ldDup||'')){draft.ldDup=d}}
 });
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ld-city')render()});
-document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-ldst],[data-ldmine],#ldAdd,[data-ldsend],[data-ldopen],[data-ldsave],[data-ldai],[data-ldcopy],[data-lddel],[data-ldbio],[data-ldlog]');if(!b)return;
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-ldst],[data-ldmine],#ldAdd,[data-ldsend],[data-ldopen],[data-ldsave],[data-ldai],[data-ldcopy],[data-lddel],[data-ldlog]');if(!b)return;
   const X=id=>S.leads.find(x=>x.id===id);
   if(b.dataset.ldlog){const x=X(b.dataset.id);if(x)ldLog(x,b.dataset.ldlog);return}
   if(b.dataset.ldst!=null){draft.ldSt=b.dataset.ldst;return render()}
   if(b.dataset.ldmine){draft.ldMine=!draft.ldMine;return render()}
-  if(b.dataset.ldbio){return ldCopy(LD_BIO[b.dataset.ldbio][1])}
   if(b.dataset.ldopen){draft.ldOpen=draft.ldOpen===b.dataset.ldopen?'':b.dataset.ldopen;['msg','nt','st','ph','em','ig'].forEach(k=>{const el=document.getElementById('ld-'+k+'-'+b.dataset.ldopen);if(el)el.removeAttribute('id')});return render()}
   if(b.id==='ldAdd'){const v=k=>ldKey((document.getElementById('ld-'+k)||{}).value);const name=v('n');
     if(!name){toast('اكتب اسم المحل');return}if(!v('p')&&!v('e')&&!v('i')){toast('أضف جوال أو إيميل أو حساب انستقرام للتواصل');return}

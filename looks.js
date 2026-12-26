@@ -78,7 +78,7 @@ function lookNav(){
   if(!n){n=document.createElement('nav');n.id='lkNav';n.setAttribute('aria-label','التنقل السريع');document.body.appendChild(n)}
   const links=[...document.querySelectorAll('#tabs a')].filter(a=>!a.hidden),first=g=>links.find(a=>g.tabs.includes(a.getAttribute('href').slice(1)));
   const cur=navGroupOf(view),hot=g=>links.some(a=>g.tabs.includes(a.getAttribute('href').slice(1))&&[...a.querySelectorAll('.chip')].some(c=>!c.hidden&&c.textContent.trim()&&c.textContent.trim()!=='0'));
-  const pick=['day','prod','fin','stock','sales','mkt','rep'].map(k=>NAV_GROUPS.find(g=>g.k===k)).filter(g=>g&&first(g)).slice(0,3),ai=canTab('ai');
+  const pick=['day','prod','fin','stock','sales','rep'].map(k=>NAV_GROUPS.find(g=>g.k===k)).filter(g=>g&&first(g)).slice(0,3),ai=canTab('ai');
   const NAME={stock:'المخزون'},btn=g=>`<a href="${first(g).getAttribute('href')}"${g.k===cur&&view!=='ai'?' aria-current="true"':''}>${lkIc(g.i)}${NAME[g.k]||g.t}${hot(g)?'<i class="dot" aria-label="فيه جديد"></i>':''}</a>`;
   const b=pick.map(btn);if(ai)b.splice(Math.min(2,b.length),0,`<a class="ai" href="#ai"${view==='ai'?' aria-current="true"':''}><i>${lkIc('spark')}</i>اسأل كلاود</a>`);
   const h=b.join('')+`<button type="button" id="lkMore" aria-haspopup="dialog">${lkIc('more')}المزيد</button>`;
