@@ -21,7 +21,7 @@ const expTypes=()=>EXP_TYPES.filter(t=>!t.fin||expAll());
 const expSrcs=()=>myRole()==='rep'?['mybox','bank']:expAll()?['cash','bank','visa','box1','box2']:['cash','bank'];
 const expPending=()=>S.expenses.filter(x=>x.status==='pending');
 const expSum=L=>L.reduce((s,x)=>s+num(x.amount),0);
-const expName=x=>expType(x.type).t+(x.person?' · '+x.person:'');
+const expName=x=>(x.hist&&!x.type?x.tname:expType(x.type).t)+(x.person?' · '+x.person:'');
 const DAFTRA_EXP_URL=id=>`https://wwwsalh112233442025.daftra.com/owner/expenses/view/${encodeURIComponent(id)}`;
 function expErr(d){const e=d&&d.error||'';
   return e==='no_key'?'مفتاح دفترة غير محفوظ':e==='role'?'صلاحيتك ما تسمح بهذا':e==='date'?'تاريخ المصروف غير صحيح أو في المستقبل':e==='amount'?'اكتب المبلغ':e==='type'?'اختر نوع المصروف':e==='person'?'اختر الموظف صاحب السلفة':e==='src'?'اختر من وين اندفع':e==='note'?'اكتب وش المصروف في الملاحظة':e==='photo'?'تعذّرت قراءة الصورة. اختر صورة أو PDF':e==='size'?'الملف كبير جدًا (الحد 8 ميقا)':e==='done'?'هذا المصروف انعمل له اعتماد أو رفض من قبل':e==='reason'?'اكتب سبب الرفض':e==='unsure'?'ما تأكد التسجيل. راجع المصروفات في دفترة قبل أي تسجيل جديد':/daftra/.test(e)?'دفترة رفضت التسجيل: '+e.replace(/^Error:\s*/,'').slice(0,160):'تعذّر الاتصال. تأكد من الإنترنت وحاول مرة ثانية'}
@@ -30,7 +30,24 @@ async function expFail(error,data){if(data&&data.error)return expErr(data);try{r
 async function expAdvLoad(){if(EXP_ADV||expAdvBusy)return;expAdvBusy=true;
   try{const {data,error}=await SB.functions.invoke('daftra-expense',{body:{action:'lookups'}});EXP_ADV=!error&&data&&data.ok?data.people:null;if(!EXP_ADV)toast('تعذّر تحميل أسماء الموظفين')}catch(e){toast(expErr())}finally{expAdvBusy=false;render()}}
 const expPeople=(id,cur)=>`<select id="${id}" aria-label="الموظف"><option value="">${EXP_ADV?'اختر الموظف':expAdvBusy?'جارٍ تحميل الأسماء…':'الموظف'}</option>${(EXP_ADV||[]).map(p=>`<option value="${esc(p.id)}"${String(cur||'')===String(p.id)?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
-function expCard(x,dec){const st=EXP_ST[x.status]||[x.status,''],busy=expRowBusy.has(x.id),T=expType(x.type),id=esc(x.id);
+/* what is already recorded in Daftra: read only, for management and accounting; records that came from this app are not repeated */
+let EXP_HIST=null,expHistBusy=false;
+const EXP_TREAS={1:'cash',2:'bank',3:'box1',4:'box2',5:'visa'};
+async function expHistLoad(){if(expHistBusy||!expAll())return;expHistBusy=true;const who=ME,old=EXP_HIST&&EXP_HIST.who===who?EXP_HIST:null;
+  try{const {data,error}=await SB.functions.invoke('daftra-expense',{body:{action:'history'}});
+    EXP_HIST=!error&&data&&data.ok?{who,at:Date.now(),rows:data.rows.map(r=>{const m=r.P[0]||{};return{id:'daftra-'+r.id+(r.o?'-o':''),hist:true,out:!!r.o,status:'approved',type:m.k||'',tname:m.n||'',person:m.k==='advance'?m.p:'',parts:r.P,amount:r.v,date:r.d,note:r.x,src:EXP_TREAS[r.t]||'',daftraId:r.id,daftraNo:r.no,createdAt:+r.id}})}:{who,at:Date.now(),rows:old?old.rows:[],bad:!old};
+  }catch(e){EXP_HIST={who,at:Date.now(),rows:old?old.rows:[],bad:!old}}finally{expHistBusy=false;if(view==='expenses')render()}}
+function expHist(){if(!expAll()||!EXP_HIST||EXP_HIST.who!==ME)return [];const mine=new Set(S.expenses.map(x=>String(x.daftraId||'')).filter(Boolean));return EXP_HIST.rows.filter(x=>!mine.has(String(x.daftraId)))}
+const expEvery=()=>[...S.expenses,...expHist().filter(x=>!x.out)];
+const expHistNote=()=>!expAll()?'':EXP_HIST&&EXP_HIST.who===ME?(EXP_HIST.bad?'<div class="note">تعذّر تحميل مصروفات دفترة السابقة. الأرقام تحت من التطبيق فقط. <button type="button" class="sm" data-exhist="1">إعادة المحاولة</button></div>':''):'<div class="note">⏳ جارٍ تحميل مصروفات دفترة السابقة…</div>';
+/* totals by type; a Daftra record split over several accounts counts under each one */
+function expByType(L){const by={};L.forEach(x=>(x.parts||[{k:x.type,v:x.amount}]).forEach(p=>{const k=p.k||'n:'+(p.n||x.tname);by[k]=(by[k]||0)+num(p.v)}));return Object.entries(by).sort((a,b)=>b[1]-a[1])}
+const expKey=k=>k.startsWith('n:')?{i:'📌',t:k.slice(2)}:expType(k);
+function expHistCard(x){const T=x.type?expType(x.type):{i:x.out?'🔁':'📌',t:x.tname};
+  return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid var(--line)"><div class="sechead" style="margin:0"><b>${T.i} ${esc(expName(x))} · ${expMoney(x.amount)}</b><a class="chip" href="${DAFTRA_EXP_URL(x.daftraId)}" target="_blank" rel="noopener">دفترة #${esc(x.daftraNo||x.daftraId)}</a></div>
+    <span class="muted" style="font-size:.88rem">${esc(x.date)}${x.src?' · '+esc(EXP_SRC[x.src]):''}</span>${x.note?`<span>📝 ${esc(x.note)}</span>`:''}
+    ${x.parts&&x.parts.length>1?`<span class="muted" style="font-size:.85rem">موزّع: ${x.parts.map(p=>`${esc(p.k?expType(p.k).t:p.n)} ${fmt(p.v)}`).join(' · ')}</span>`:''}</div>`}
+function expCard(x,dec){if(x.hist)return expHistCard(x);const st=EXP_ST[x.status]||[x.status,''],busy=expRowBusy.has(x.id),T=expType(x.type),id=esc(x.id);
   const col=x.status==='approved'?'var(--good)':x.status==='rejected'?'var(--bad,#dc2626)':'var(--warn)',rev=dec&&x.status==='pending';
   const mine=x._by===ME||x.by===ME;
   return `<div class="card" style="display:flex;flex-direction:column;gap:6px;border-inline-start:4px solid ${col}">
@@ -55,7 +72,7 @@ const expMon=()=>draft.exMon&&draft.exMonDay===day?draft.exMon:day.slice(0,7);
 const expMonMax=()=>[todayISO().slice(0,7),day.slice(0,7)].sort()[1];
 function expSetMon(m){if(!/^\d{4}-\d{2}$/.test(m)||m>expMonMax())return;draft.exMon=m;draft.exMonDay=day;render()}
 const expDayName=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'})}catch(e){return d}};
-function expMonths(mon){const ok=S.expenses.filter(x=>x.status!=='rejected'&&x.date),tot={},cnt={};ok.forEach(x=>{const m=x.date.slice(0,7);tot[m]=(tot[m]||0)+num(x.amount);cnt[m]=(cnt[m]||0)+1});
+function expMonths(mon){const ok=expEvery().filter(x=>x.status!=='rejected'&&x.date),tot={},cnt={};ok.forEach(x=>{const m=x.date.slice(0,7);tot[m]=(tot[m]||0)+num(x.amount);cnt[m]=(cnt[m]||0)+1});
   const max=expMonMax(),first=[...Object.keys(tot),expMonShift(max,-11),mon].sort()[0],opts=[];for(let m=max;m>=first&&opts.length<120;m=expMonShift(m,-1))opts.push(m);
   const days={};ok.filter(x=>x.date.startsWith(mon)).forEach(x=>(days[x.date]=days[x.date]||[]).push(x));const D=Object.keys(days).sort().reverse(),years=opts.filter(m=>tot[m]);
   return `<section class="sec" id="expMonths"><div class="sechead"><h3>📅 مصروفات ${expMonName(mon)}</h3>${D.length?'<button type="button" class="sm" data-expprint="month">🖨️ PDF الشهر</button>':''}</div>
@@ -67,10 +84,12 @@ function expMonths(mon){const ok=S.expenses.filter(x=>x.status!=='rejected'&&x.d
   ${years.length?`<section class="sec"><h3>إجمالي كل شهر</h3><div class="card" style="display:flex;flex-direction:column;gap:6px">${years.map(m=>`<button type="button" class="${m===mon?'pri':'ghost'}" data-exmon="${m}" aria-pressed="${m===mon}" style="display:flex;justify-content:space-between;gap:8px;min-height:46px"><span>${expMonName(m)} · ${fmt(cnt[m])} مصروف</span><b>${expMoney(tot[m])}</b></button>`).join('')}</div></section>`:''}`}
 function vExpenses(){
   if(!expCan())return '<div class="note">المصروفات اليومية للموظفين المصرّح لهم والإدارة.</div>';
-  const dec=canDecide(),all=[...S.expenses].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),ok=x=>x.status!=='rejected';
+  const dec=canDecide(),all=expEvery().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),ok=x=>x.status!=='rejected';
   const mon=expMon(),D=all.filter(x=>x.date===day),Dok=D.filter(ok),M=all.filter(x=>ok(x)&&String(x.date||'').startsWith(mon)),wait=all.filter(x=>x.status==='pending'||x.status==='posting');
-  const by={};M.forEach(x=>by[x.type]=(by[x.type]||0)+num(x.amount));const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=rows.length?rows[0][1]:1;
+  const rows=expByType(M),max=rows.length?rows[0][1]:1;
   if((draft.exType==='advance'||(dec&&wait.some(x=>x.type==='advance')))&&!EXP_ADV&&!expAdvBusy&&expAll()&&!draft.exAdvTried){draft.exAdvTried=true;setTimeout(expAdvLoad,0)}
+  if(expAll()&&!expHistBusy&&(!EXP_HIST||EXP_HIST.who!==ME||(!EXP_HIST.bad&&Date.now()-EXP_HIST.at>6e5)))setTimeout(expHistLoad,0);
+  const O=expHist().filter(x=>x.out&&x.date.startsWith(mon));
   const f=draft.exPhoto,srcs=expSrcs();if(draft.exSrc&&!srcs.includes(draft.exSrc))draft.exSrc='';if(!draft.exSrc&&myRole()==='rep')draft.exSrc='mybox';
   const pick=(on,attr,k,tx,mw)=>`<button type="button" class="${on?'pri':''}" ${attr}="${k}" aria-pressed="${on}" style="min-height:52px;flex:1 1 ${mw}px;font-weight:700">${tx}</button>`;
   const form=`<section class="sec"><h3>➕ مصروف جديد</h3><form class="entry card" id="fExp">
@@ -89,10 +108,12 @@ function vExpenses(){
   <div class="kpis"><div class="kpi" style="--c:var(--accent)"><span class="lb">مصروفات ${esc(dayLabel(day))}</span><span class="v">${fmt(Math.round(expSum(Dok)*100)/100)}</span><span class="s">ر.س · ${fmt(Dok.length)} مصروف</span></div>
     <div class="kpi" style="--c:var(--warn)"><span class="lb">بانتظار الاعتماد</span><span class="v">${fmt(wait.length)}</span><span class="s">${expMoney(expSum(wait))}</span></div>
     <div class="kpi" style="--c:var(--good)"><span class="lb">إجمالي ${expMonName(mon)}</span><span class="v">${fmt(Math.round(expSum(M)*100)/100)}</span><span class="s">ر.س · ${fmt(M.length)} مصروف</span></div></div>
+  ${expHistNote()}
   ${dec?waitS+form:form+waitS}
   <section class="sec"><div class="sechead"><h3>المعتمد والمرفوض · ${esc(dayLabel(day))}</h3>${Dok.length?`<button type="button" class="sm" data-expprint="day">🖨️ PDF اليوم</button>`:''}</div>${rest.length?rest.map(x=>expCard(x,false)).join(''):'<p class="muted">ما فيه مصروفات معتمدة أو مرفوضة في هذا اليوم.</p>'}</section>
   ${expMonths(mon)}
-  ${rows.length?`<section class="sec"><h3>حسب النوع · ${expMonName(mon)}</h3><div class="card" style="display:flex;flex-direction:column;gap:10px">${rows.map(([k,v])=>`<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${expType(k).i} ${esc(expType(k).t)}</span><b>${expMoney(v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:4px;background:var(--accent);width:${Math.max(2,Math.round(v*100/max))}%"></div></div></div>`).join('')}</div></section>`:''}`}
+  ${rows.length?`<section class="sec"><h3>حسب النوع · ${expMonName(mon)}</h3><div class="card" style="display:flex;flex-direction:column;gap:10px">${rows.map(([k,v])=>`<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${expKey(k).i} ${esc(expKey(k).t)}</span><b>${expMoney(v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:4px;background:var(--accent);width:${Math.max(2,Math.round(v*100/max))}%"></div></div></div>`).join('')}</div></section>`:''}
+  ${O.length?`<section class="sec"><h3>سداد وتحويلات · ${expMonName(mon)}</h3><p class="muted">مسجّلة في دفترة كمصروف، لكنها سداد موردين أو تحويل بين حساباتكم أو شركاء. ما تدخل في إجمالي المصروفات.</p><details class="card"><summary style="cursor:pointer"><b>${expMoney(expSum(O))}</b> · ${fmt(O.length)} عملية</summary><div style="display:flex;flex-direction:column;gap:8px;padding-top:12px">${O.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>expCard(x,false)).join('')}</div></details></section>`:''}`}
 /* the banner on top of every page for management while expenses wait */
 function expBanner(){if(!canDecide()||!S.expenses||view==='expenses')return '';const P=expPending();if(!P.length)return '';
   return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">💸 ${fmt(P.length)} مصروف بانتظار اعتمادك · ${expMoney(expSum(P))}<a class="sm pri" href="#expenses" style="padding:6px 12px;border-radius:8px;text-decoration:none">راجع الآن</a></div>`}
@@ -124,13 +145,13 @@ function expDecide(id,ok){const x=byId('expenses',id);if(!x)return;
   if(type==='advance'&&!person){toast('اختر الموظف صاحب السلفة');return}
   if(!confirm(`اعتماد المصروف وتسجيله في دفترة:\nالنوع: ${expType(type).t}\nالمبلغ: ${expMoney(x.amount)}\nالتاريخ: ${x.date}\nمن: ${(EXP_SRC[src]||'').replace(/^\S+ /,'')}\n\nمتأكد؟`))return;
   expRow(id,{action:'approve',type,src,person},d=>d.check?'⚠️ تسجّل في دفترة لكن المبلغ أو الضريبة ما يطابق. راجعه':`✓ تسجّل المصروف في دفترة${d.daftraNo?' برقم '+d.daftraNo:''}`)}
-function expPrint(kind){const mon=expMon(),L=S.expenses.filter(x=>x.status!=='rejected'&&(kind==='day'?x.date===day:String(x.date||'').startsWith(mon))).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
+function expPrint(kind){const mon=expMon(),L=expEvery().filter(x=>x.status!=='rejected'&&(kind==='day'?x.date===day:String(x.date||'').startsWith(mon))).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
   if(!L.length){toast('ما فيه مصروفات للطباعة');return}
-  const by={};L.forEach(x=>{const k=expType(x.type).t;by[k]=(by[k]||0)+num(x.amount)});const n=v=>fmt(Math.round(num(v)*100)/100),no=s=>String(s||'').replace(/^\S+ /,'');
+  const n=v=>fmt(Math.round(num(v)*100)/100),no=s=>String(s||'').replace(/^\S+ /,'');
   printHTML(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مصروفات ${esc(kind==='day'?day:mon)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}.sub{color:#666}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #bbb;padding:5px 7px;text-align:start}th{background:#f1ece4}td.n{text-align:center;white-space:nowrap}tr{break-inside:avoid}</style></head><body>
   ${brandHead(kind==='day'?'زيزكوكيز · المصروفات اليومية':'زيزكوكيز · مصروفات الشهر',`${esc(kind==='day'?day:expMonName(mon))} · ${fmt(L.length)} مصروف`)}
   <table><tr><th>#</th><th>التاريخ</th><th>النوع</th><th>الملاحظة</th><th>من</th><th>سجّله</th><th>الحالة</th><th>دفترة</th><th>المبلغ</th></tr>${L.map((x,i)=>`<tr><td class="n">${i+1}</td><td class="n">${esc(x.date)}</td><td>${esc(expName(x))}</td><td>${esc(x.note||'')}</td><td>${esc(no(EXP_SRC[x.src]))}</td><td>${esc(x.byName||'')}</td><td>${x.status==='approved'?'معتمد':'بانتظار الاعتماد'}</td><td class="n">${esc(x.daftraNo||'—')}</td><td class="n">${n(x.amount)}</td></tr>`).join('')}<tr><th colspan="8">الإجمالي</th><td class="n"><b>${n(expSum(L))}</b></td></tr></table>
-  <table style="width:60%"><tr><th>حسب النوع</th><th>المبلغ</th></tr>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${n(v)}</td></tr>`).join('')}</table></body></html>`)}
+  <table style="width:60%"><tr><th>حسب النوع</th><th>المبلغ</th></tr>${expByType(L).map(([k,v])=>`<tr><td>${esc(expKey(k).t)}</td><td class="n">${n(v)}</td></tr>`).join('')}</table></body></html>`)}
 /* this module's own events */
 document.addEventListener('submit',e=>{if(e.target.id==='fExp'){e.preventDefault();expSave()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='ex-cam'||t.id==='ex-file'){expPick(t.files&&t.files[0]);t.value='';return}
@@ -140,6 +161,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='ex-cam'||t.id
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.extype){draft.exType=d.extype;if(d.extype==='advance')draft.exAdvTried=false;render();return}
   if(d.exsrc){draft.exSrc=d.exsrc;render();return}
+  if(d.exhist){EXP_HIST=null;render();return}
   if(d.exmon){expSetMon(d.exmon);return}
   if(d.exnopic){draft.exPhoto='';draft.exFile='';render();return}
   if(d.exppic){const x=byId('expenses',d.exppic);picOpen('daftra-expense',d.exppic,x&&x.photo,'صورة الفاتورة');return}
