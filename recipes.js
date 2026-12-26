@@ -70,7 +70,7 @@ function rcpStepBar(){const c=calcDoc(day),F=orderFile(onDay('orders',day)),is=o
   let p;
   if(c&&c.status==='approved')p=`<span class="chip done">الإنتاج معتمد ✓</span>`;
   else if(!canDo('approve'))p=`<span class="chip ${c?'prog':'low'}">${c?'بانتظار اعتماد الإدارة':'لم يُسجَّل بعد'}</span>`;
-  else if(c)p=`<button type="button" class="pri" id="approveCalc">اعتماد الحسبة</button><span class="muted" style="font-size:.82rem">الحسبة مسجّلة وبانتظار الاعتماد</span>`;
+  else if(c)p=`<button type="button" class="pri" id="approveCalc">اعتماد الحسبة</button><span class="muted" style="font-size:.82rem">الحسبة جاهزة وبانتظار الاعتماد</span>`;
   else p=`<button type="button" class="pri" id="toCalc"${F.rows.length?'':' disabled'}>تسجيل الإنتاج</button><span class="muted" style="font-size:.82rem">يحوّل الطلبات المعتمدة لحسبة الإنتاج</span>`;
   const s=canDo('issues')?`<button type="button" class="pri" data-rcpissue="1">صرف المواد</button><span class="muted" style="font-size:.82rem">${is.length?`مسجّل اليوم ${fmt(is.length)} إذن صرف · <a href="#issues">عرضها</a>`:'يفتح إذن الصرف معبّأ بإنتاج اليوم'}</span>`
     :`<span class="chip ${is.length?'done':'low'}">${is.length?`${fmt(is.length)} إذن صرف`:'لم تُصرف المواد بعد'}</span>`;
@@ -81,7 +81,7 @@ function vProduction(){const {lines,src}=rcpDayLines(day),R=calcCompute(lines),t
   const wait=orderFile(onDay('orders',day)).pend.length;
   if(wait)h+=`<div class="note">${fmt(wait)} طلب بانتظار موافقة الإنتاج ولم يدخل هنا. <a href="#orders">افتح الطلبات اليومية</a></div>`;
   h+=newerNote(day);
-  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> بعد موافقة الإنتاج عليها وتحويلها لـ<a href="#calc">حسبة الإنتاج</a>. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`+finStockBlock();
+  if(!R.prods.length)return h+`<div class="note info">ما فيه إنتاج مسجّل ليوم ${esc(dayLabel(day))}. الإنتاج يجي من <a href="#orders">الطلبات اليومية</a> آليًا إذا تسجّلت في الموعد، والمتأخرة بعد موافقة الإنتاج عليها. غيّر اليوم من الأعلى لعرض يوم آخر.</div>`+finStockBlock();
   h+=rcpStepBar();
   h+=`<div class="kpis"><div class="kpi" style="--c:var(--s1)"><span class="lb">${ic('orders')}المنتجات</span><span class="v">${fmt(R.prods.length)}</span></div>
   <div class="kpi" style="--c:var(--s2)"><span class="lb">${ic('orders')}الحبات</span><span class="v">${fmt(pcs)}</span><span class="s">بعد تفكيك البوكسات</span></div>

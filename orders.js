@@ -42,7 +42,7 @@ async function ordSave(b){
   if(!canWrite||!canDo('orders')){toast('صلاحيتك لا تسمح بتسجيل الطلبات');return}
   let d=day,w=orderWindow(d);if(w==='closed'){d=nextOpenDay();w=orderWindow(d)}
   const rep=ordRep(),L=ordLines(),now=Date.now(),ono=ordNextNo(rep);
-  const rows=L.map((l,i)=>({id:draft.ordIds[i],date:d,productId:l.p,qty:num(l.q),user:rep,note:String(l.n||'').trim(),status:'new',window:w==='on'?'on':'late',approval:'pending',createdBy:ME||'',oid:draft.ordOid,ono,line:i+1,createdAt:now+i,updatedAt:now}));
+  const rows=L.map((l,i)=>({id:draft.ordIds[i],date:d,productId:l.p,qty:num(l.q),user:rep,note:String(l.n||'').trim(),status:'new',window:w==='on'?'on':'late',approval:w==='on'?'':'pending',createdBy:ME||'',oid:draft.ordOid,ono,line:i+1,createdAt:now+i,updatedAt:now}));
   b.disabled=true;b.textContent='⏳ جارٍ التسجيل…';
   const {data,error}=await SB.from('docs').insert(rows.map(r=>({col:'orders',id:r.id,data:r}))).select();
   /* the same ids are reused on a retry, so a duplicate-key answer means the first try did reach the server */
@@ -51,7 +51,7 @@ async function ordSave(b){
   draft.ordLines=null;draft.ordRep='';draft.ordStep='';draft.ordIds=null;draft.ordOid='';skipRestore=true;
   const moved=d!==day;if(moved){day=d;$('#day').value=d}
   render();
-  toast(`تم تسجيل الطلب رقم ${ono} (${rows.length} صنف) وينتظر موافقة الإنتاج${moved?' · انتقل إلى '+dayLabel(d)+' لأن اليوم مغلق':''}`)}
+  toast(`تم تسجيل الطلب رقم ${ono} (${rows.length} صنف) ${w==='on'?'ودخل حسبة الإنتاج آليًا':'متأخر، وينتظر موافقة الإنتاج'}${moved?' · انتقل إلى '+dayLabel(d)+' لأن اليوم مغلق':''}`)}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.ol!==undefined){const l=ordLines()[+t.dataset.ol];if(l)l[t.dataset.k]=t.value}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='o-c'){draft.ordRep=t.value;return}
   if(t.dataset&&t.dataset.ol!==undefined&&t.dataset.k==='p'){const l=ordLines()[+t.dataset.ol];if(l){l.p=t.value;render()}}});
@@ -73,7 +73,8 @@ function ordReps(){const a=[...new Set(PROFILES.filter(p=>p.role==='rep'&&p.rep)
   const f=shiftDay(todayISO(),-14);return [...new Set(S.orders.filter(o=>o.date>=f&&o.user).map(o=>String(o.user)))]}
 const ordMissing=d=>ordReps().filter(r=>!ordHas(r,d));
 const ordWaMsg=(r,k)=>`السلام عليكم ${raFirst(r)}، ما وصلنا طلبك اليومي في التطبيق. ${k==='closed'?'انتهى وقت تسجيل طلبات اليوم.':'سجّله الآن، التسجيل المتأخر يُغلق الساعة 4:00 مساءً.'}`;
-function ordBanner(){const P=ordPhase();if(!P)return '';
+function ordBanner(){return ordLateBanner()+ordDayBanner()}
+function ordDayBanner(){const P=ordPhase();if(!P)return '';
   const box=(c,x)=>`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--${c})">${x}</div>`;
   if(myRole()==='rep'){const r=myRep();if(!r||ordHas(r,P.d)||P.k==='closed')return '';
     const go=view==='orders'?'':'<a class="sm pri" href="#orders" style="padding:6px 12px;border-radius:8px;text-decoration:none">سجّل الطلب</a>';
@@ -92,4 +93,21 @@ function ordAlert(){if(LOCKED||mode!=='cloud'||!MYPROFILE)return;const P=ordPhas
   if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker){
     navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'ord-'+tag,data:{url:stage==='mgr'?'./':'./#orders'}})).catch(()=>{});
     try{localStorage.setItem(key,JSON.stringify([...seen,tag].slice(-12)))}catch(e){}}}
-setInterval(()=>{try{ordAlert()}catch(e){}},5*60e3);
+setInterval(()=>{try{ordAlert();ordLateAlert()}catch(e){}},5*60e3);
+/* ---------- orders registered after 6:00: production is told at once, and a banner stays until they are approved or rejected ---------- */
+function ordLate(){const G={};S.orders.forEach(x=>{if(x.date>=todayISO()&&x.window==='late'&&ordAppr(x)==='pending'){const k=x.oid||x.id;(G[k]=G[k]||{k,x,n:0,mine:true}).n++;if(x.createdBy!==ME)G[k].mine=false}});return Object.values(G)}
+const ordLateTxt=g=>`${reqName(g.x)||'بدون مندوب'}${g.x.ono?` · طلب ${fmt(g.x.ono)}`:''} · ${fmt(g.n)} صنف${g.x.createdAt?` · ${timeOf(g.x.createdAt)}`:''}`;
+function ordLateBanner(){if(!canDo('approve'))return '';const L=ordLate();if(!L.length)return '';
+  return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--bad)"><span>⏰ ${fmt(L.length)} طلب متأخر بعد الساعة 6:00 بانتظار موافقة الإنتاج:<br>${L.map(g=>esc(ordLateTxt(g))).join('<br>')}</span><span class="actions">${notifBtn()}${view==='orders'&&L.some(g=>g.x.date===day)?'':`<button type="button" class="sm pri" data-ordlate="${esc(L[0].x.date)}">افتح الطلبات</button>`}</span></div>`}
+/* each late order is announced once on this device; all lines of one order arrive together, so the call waits a moment */
+let ordLateT=0;const ordLateSoon=()=>{clearTimeout(ordLateT);ordLateT=setTimeout(()=>{try{ordLateAlert()}catch(e){}},1200)};
+function ordLateAlert(){if(LOCKED||mode!=='cloud'||!MYPROFILE||!canDo('approve'))return;
+  const key='ordLateSeen';let seen=[];try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}
+  const N=ordLate().filter(g=>!g.mine&&!seen.includes(g.k));if(!N.length)return;
+  try{localStorage.setItem(key,JSON.stringify([...seen,...N.map(g=>g.k)].slice(-60)))}catch(e){}
+  const title=N.length>1?`⏰ ${N.length} طلبات متأخرة بعد الساعة 6:00`:'⏰ طلب متأخر بعد الساعة 6:00',body=N.map(ordLateTxt).join('\n')+'\nبانتظار موافقة الإنتاج';
+  toast(title+' · '+ordLateTxt(N[0]));beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  if(('Notification' in window)&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'late-'+N[0].k,data:{url:'./#orders'}})).catch(()=>{})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ordlate]');if(!b)return;
+  day=b.dataset.ordlate;$('#day').value=day;view='orders';history.replaceState(null,'','#orders');render();window.scrollTo({top:0})});
