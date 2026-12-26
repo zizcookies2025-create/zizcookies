@@ -1,5 +1,5 @@
 // زيزكوكيز · يحفظ واجهة التطبيق ليفتح بسرعة، والبيانات تأتي دائمًا من الخادم
-const CACHE = 'ziz-shell-v54';
+const CACHE = 'ziz-shell-v55';
 
 // تنبيه جاي من الخادم والتطبيق مقفول
 self.addEventListener('push', e => {
@@ -18,7 +18,7 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow(url);
   }));
 });
-const SHELL = ['./', './index.html', './config.js', './quality.js', './purchases.js', './transfers.js', './stock.js', './rep-alert.js', './recipes.js', './orders.js', './push.js', './clients.js','./groups.js','./repclients.js','./leads.js','./skins.js','./looks.js','./looks.css','./look-cookie-1.jpg','./look-cookie-2.jpg','./look-bitfor.jpg', './logo.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './manifest.webmanifest'];
+const SHELL = ['./', './index.html', './config.js', './quality.js', './purchases.js', './transfers.js','./expenses.js', './stock.js', './rep-alert.js', './recipes.js', './orders.js', './push.js', './clients.js','./groups.js','./repclients.js','./leads.js','./skins.js','./looks.js','./looks.css','./look-cookie-1.jpg','./look-cookie-2.jpg','./look-bitfor.jpg', './logo.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

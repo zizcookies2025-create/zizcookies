@@ -15,6 +15,7 @@ const LK_IC={
   out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="2.500"/><path d="M12 7v7M9 11l3 3 3-3"/>'
 };
+const LK_CASH='<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>';
 const lkIc=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${LK_IC[k]||k}</svg>`;
 const lkOn=()=>document.documentElement.dataset.look||'';
 
@@ -27,6 +28,8 @@ function lkData(){
     d.rows.push({k:'cart',h:'sales',t:'مبيعات اليوم',s:`${fmt(d.inv)} فاتورة`,v:fmt(d.sales)+' ر.س'})}
   if(canTab('transfers')&&typeof trfPending==='function'){d.trf=trfPending().length;
     d.rows.push({k:'bank',h:'transfers',t:canDecide()?'تحويلات تنتظر اعتمادك':'تحويلات تنتظر الاعتماد',s:d.trf?'افتحها وراجع الصورة والمبلغ':'ما فيه شيء ينتظر',v:fmt(d.trf)})}
+  if(canTab('expenses')){const E=S.expenses.filter(x=>x.date===day&&x.status!=='rejected'),p=canDecide()?expPending().length:0;d.exp=p;
+    d.rows.push({k:LK_CASH,h:'expenses',t:p?'مصروفات تنتظر اعتمادك':'المصروفات اليومية',s:p?`${fmt(p)} مصروف`:'سجّل مصروف من هنا',v:fmt(Math.round(expSum(E)*100)/100)+' ر.س'})}
   if(canTab('stock')){const L=S.materials.filter(m=>!m.inactive&&num(m.min)>0&&materialBalance(m.id)<=num(m.min));d.low=L.length;
     d.rows.push({k:'alert',h:'stock',t:'مواد قربت تخلص',s:L.length?L.slice(0,2).map(m=>m.name).join('، '):'كل المواد فوق الحد الأدنى',v:fmt(d.low)})}
   if(canTab('tasks')){const T=tasksOn(day).filter(seesTask),k=T.filter(t=>(taskState(t,day)||{}).state==='done').length;d.tn=T.length;d.td=k;
@@ -59,15 +62,15 @@ function lookHome(){
     if(row('stock'))t.push(tile('c4','stock','المخزون',fmt(d.low),'مواد قربت تخلص'));
     const cam=canTab('purchases')?{k:'cam',h:'purchases',t:'صوّر فاتورة شراء',s:'وتروح للتسجيل مباشرة',v:''}:canTab('transfers')?{k:'cam',h:'transfers',t:'صوّر تحويل بنكي',s:'ويروح للإدارة تعتمده',v:''}:null;
     return `<section class="lk lk-pist"><div class="lk-photo"><span>${lkShort()}</span><strong>${d.done&&d.left?`باقي ${fmt(d.left)} وحدة<br>على طلبات ${lkWhen()}`:`${fmt(d.oq)} وحدة<br>في طلبات ${lkWhen()}`}</strong></div>
-    <div class="lk-grid">${t.join('')}</div><div class="lk-rows">${[cam,row('tasks'),row('attendance')].filter(Boolean).map(lkRow).join('')}</div></section>`}
+    <div class="lk-grid">${t.join('')}</div><div class="lk-rows">${[cam,row('expenses'),row('tasks'),row('attendance')].filter(Boolean).map(lkRow).join('')}</div></section>`}
   /* ask: the assistant first */
-  const G=k=>(NAV_GROUPS.find(g=>g.k===k)||{}).i,apps=[['orders','الطلبات',LK_IC.list],['calc','الإنتاج',G('prod')],['stock','المخزون',G('stock')],['sales','المبيعات',LK_IC.cart],['transfers','المالية',LK_IC.bank],['purchases','المشتريات',LK_IC.cam],['tasks','المهام','<path d="M4 12l5 5L20 6"/>'],['attendance','الحضور',LK_IC.pin],['myclients','العملاء',G('admin')]].filter(a=>canTab(a[0])).slice(0,8);
+  const G=k=>(NAV_GROUPS.find(g=>g.k===k)||{}).i,apps=[['orders','الطلبات',LK_IC.list],['calc','الإنتاج',G('prod')],['stock','المخزون',G('stock')],['sales','المبيعات',LK_IC.cart],['transfers','المالية',LK_IC.bank],['purchases','المشتريات',LK_IC.cam],['expenses','المصروفات',LK_CASH],['tasks','المهام','<path d="M4 12l5 5L20 6"/>'],['attendance','الحضور',LK_IC.pin],['myclients','العملاء',G('admin')]].filter(a=>canTab(a[0])).slice(0,12);
   return `<section class="lk lk-ask"><div class="lk-top">${logo}<span class="lk-date">${lkShort()}</span></div><h2>وش تحتاج اليوم؟</h2>
     ${canTab('ai')?`<form id="lkAsk"><label class="lk-sr" for="lk-q">سؤالك للمساعد</label><textarea id="lk-q" rows="2" placeholder="اسأل كلاود عن طريقة أي شيء في الشغل…"></textarea><button type="submit" class="lk-send" aria-label="إرسال السؤال">${lkIc('send')}</button></form>
     <div class="lk-chips"><button type="button" data-lkq="كيف أسجّل مرتجع؟">كيف أسجّل مرتجع؟</button><button type="button" data-lkq="كيف أرفع تحويل بنكي؟">كيف أرفع تحويل بنكي؟</button></div>`:''}
     <a class="lk-order" href="#orders"><span>طلبات ${lkWhen()}<b>${fmt(d.oq)}</b></span><small>${lkProg(d)}</small></a>
     <div class="lk-apps">${apps.map(([h,t,i])=>`<a href="#${h}"><i>${lkIc(i)}</i>${t}</a>`).join('')}</div>
-    <div class="lk-rows">${d.rows.filter(r=>(r.h==='transfers'&&d.trf)||(r.h==='stock'&&d.low)).map(lkRow).join('')}</div></section>`}
+    <div class="lk-rows">${d.rows.filter(r=>(r.h==='transfers'&&d.trf)||(r.h==='expenses'&&d.exp)||(r.h==='stock'&&d.low)).map(lkRow).join('')}</div></section>`}
 
 /* bottom bar (phones): day, production, the assistant, money, more */
 function lookNav(){

@@ -257,6 +257,7 @@ body{margin:0;font-size:14px}
     <a href="#myclients" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7 1.5 0 2.8.4 3.9 1"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1.2 1.2"/></svg>عملائي والتحصيل</a>
     <a href="#returns" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>المرتجعات</a>
     <a href="#transfers" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6z"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg>التحويلات البنكية<span class="chip prog" id="trfBadge" hidden></span></a>
+    <a href="#expenses" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01M12 2v2M12 20v2"/></svg>المصروفات اليومية<span class="chip prog" id="expBadge" hidden></span></a>
     <a href="#collections" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg>التحصيلات</a>
     <a href="#visits" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><rect x="9" y="13" width="6" height="8" rx="1"/><circle cx="18" cy="5" r="2.5"/></svg>زيارات العملاء المحتملين</a>
     <a href="#samples" class="navcalc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-1.5-3-5-4-5.5-1.5S9.5 9 12 9z"/><path d="M12 9c1.5-3 5-4 5.5-1.5S14.5 9 12 9z"/></svg>العينات</a>
@@ -281,6 +282,7 @@ body{margin:0;font-size:14px}
 <script src="quality.js"></script>
 <script src="purchases.js"></script>
 <script src="transfers.js"></script>
+<script src="expenses.js"></script>
 <script src="stock.js"></script>
 <script src="rep-alert.js"></script>
 <script src="recipes.js"></script>
@@ -288,13 +290,13 @@ body{margin:0;font-size:14px}
 <script src="push.js"></script>
 <script src="clients.js"></script><script src="groups.js"></script><script src="repclients.js"></script><script src="leads.js"></script><script src="skins.js"></script><script src="looks.js"></script>
 <script>
-const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock','leads','transfers'];
-const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[],stock:[],transfers:[]};
+const COLS=['products','materials','orders','issues','sales','returns','collections','meta','calcs','targets','changes','tasks','samples','attendance','visits','help','quality','purchases','stock','leads','transfers','expenses'];
+const S={products:[],materials:[],orders:[],issues:[],sales:[],returns:[],collections:[],meta:[],calcs:[],targets:[],changes:[],tasks:[],samples:[],attendance:[],visits:[],help:[],quality:[],purchases:[],stock:[],transfers:[],expenses:[]};
 let PROFILES=[],MYPROFILE=null,SB=null;
 /* ---------- roles: the owner holds everything; each person gets one role assigned by the owner ---------- */
 const ROLES={admin:'مدير (كل الصلاحيات)',production:'الإنتاج',rep:'مندوب',accounting:'المحاسبة',viewer:'مشاهدة فقط'};
 const ROLE_DESC={admin:'كل التبويبات وكل العمليات ما عدا إدارة الصلاحيات',production:'الإنتاج والمخزون والطلبات والجودة فقط، بدون المبيعات: الطلبات واعتمادها، صرف المواد، حاسبة الإنتاج، الوصفات، الأصناف والمخزون والمشتريات',rep:'يشوف ويسجّل طلباته هو فقط، ويشوف عملاءه ومبيعاته ومرتجعاته وتحصيلاته فقط، بدون بيانات باقي المناديب. ويطلب تعديل سجلاته، وما يتطبّق التعديل إلا بموافقة الإدارة',accounting:'المبيعات والمرتجعات والتحصيلات والرسوم البيانية والتقارير',viewer:'يشوف كل شيء بدون أي تعديل'};
-const ROLE_TABS={owner:'*',admin:'*',production:['orders','issues','calc','production','recipes','quality','items','stock','purchases'],rep:['today','quality','team','help','ai','tasks','attendance','visits','orders','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','visits','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','samples','targets','charts','report','changes'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','orders','issues','sales','myclients','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
+const ROLE_TABS={owner:'*',admin:'*',production:['orders','issues','calc','production','recipes','quality','items','stock','purchases','expenses'],rep:['today','quality','team','help','ai','tasks','attendance','visits','orders','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','expenses','samples','targets','changes'],accounting:['today','purchases','stock','quality','team','help','ai','tasks','attendance','visits','sales','myclients','itemsales','leads','dormant','groups','returns','collections','transfers','expenses','samples','targets','charts','report','changes'],viewer:['today','quality','team','help','ai','tasks','attendance','visits','orders','issues','sales','myclients','itemsales','dormant','groups','returns','collections','samples','targets','calc','production','recipes','items','charts','report'],none:[]};
 const ROLE_WRITE={owner:'*',admin:['orders','approve','issues','returns','collections','items','calc','sales','targets','changes','tasks','tasksAdmin','samples','attendance','visits','help','leads','leadsAdmin'],production:['orders','approve','issues','calc','changes','tasks','attendance','help','quality'],rep:['orders','changes','tasks','samples','attendance','visits','help','quality','leads'],accounting:['returns','collections','changes','tasks','attendance','help'],viewer:['attendance','help'],none:[]};
 const COL_KEY={orders:'orders',issues:'issues',sales:'sales',returns:'returns',collections:'collections',products:'items',materials:'items',meta:'calc',calcs:'approve',targets:'targets',changes:'changes',tasks:'tasks',samples:'samples',attendance:'attendance',visits:'visits',help:'help',quality:'quality',leads:'leads'};
 let IS_OWNER=false,MYEMAIL='';
@@ -367,6 +369,8 @@ const RAW={};COLS.forEach(c=>RAW[c]=new Map());
 const REP_SCOPED=['sales','returns','collections','orders','samples','visits','transfers'];
 function rebuild(col){let rows=expand([...RAW[col].values()]);
   if(REP_SCOPED.includes(col)&&myRole()==='rep'){const r=String((MYPROFILE&&MYPROFILE.rep)||'');rows=r?rows.filter(x=>String(x.user||'')===r):[]}
+  /* everyone sees only the expenses they entered; management and accounting see all */
+  if(col==='expenses'&&!['owner','admin','accounting'].includes(myRole()))rows=rows.filter(x=>x._by===ME);
   S[col]=rows}
 /* the marketing section was removed; its old records are not shown */
 const oldMkt=r=>{const d=r.data||{};return r.col==='changes'?d.kind==='publish':r.col==='tasks'?['mkt','content','media'].includes(d.dept):r.col==='meta'&&r.id==='social-channels'};
@@ -655,7 +659,7 @@ function vChanges(){
     ${stale?'<div class="note">تنبيه: هذا السجل تغيّر بعد إرسال الطلب. الاعتماد يكتب فوقه بالقيم الجديدة في الطلب.</div>':''}
     ${owner&&c.status==='pending'?`<div class="actions">${needsReason(c)?`<button type="button" class="sm" disabled title="الموظف لازم يكتب السبب أول">⏳ بانتظار سبب من الموظف</button>`:`<button type="button" class="pri sm" data-chg="${esc(c.id)}" data-ok="1">✓ اعتماد</button>`}<button type="button" class="sm" data-chg="${esc(c.id)}" data-ok="0">✕ رفض</button></div>`:''}</div>`};
   if(!owner)pend.sort((a,b)=>(needsReason(b)&&String(b.rep||'')===myRep()?1:0)-(needsReason(a)&&String(a.rep||'')===myRep()?1:0));
-  return `${owner&&typeof trfPending==='function'?`<section class="sec" style="border-inline-start:4px solid var(--warn);padding-inline-start:10px"><h3>🏦 اعتماد التحويلات البنكية · ${fmt(trfPending().length)} بانتظار تأكيد وصولها للبنك</h3>${trfPending().length?trfPending().map(x=>trfCard(x,true)).join(''):'<p class="muted">ما فيه تحويلات بانتظار الاعتماد. المندوب يرفع التحويل من <a href="#transfers">المالية ← التحويلات البنكية</a> ويطلع هنا تعتمده.</p>'}</section>`:''}${due.length?`<div class="note" style="font-weight:700;font-size:1rem;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج سببه${owner?'':'. ما يعتمده المدير العام إلا بعد السبب'}. اكتبه تحت كل واحد، أو سبب واحد للكل.</span>${due.length>1?`<button type="button" class="sm pri" id="bulkReason">سبب واحد لكل الـ ${fmt(due.length)}</button>`:''}</div>`:''}
+  return `${owner&&typeof trfPending==='function'?`<section class="sec" style="border-inline-start:4px solid var(--warn);padding-inline-start:10px"><h3>🏦 اعتماد التحويلات البنكية · ${fmt(trfPending().length)} بانتظار تأكيد وصولها للبنك</h3>${trfPending().length?trfPending().map(x=>trfCard(x,true)).join(''):'<p class="muted">ما فيه تحويلات بانتظار الاعتماد. المندوب يرفع التحويل من <a href="#transfers">المالية ← التحويلات البنكية</a> ويطلع هنا تعتمده.</p>'}</section>`:''}${owner&&expPending().length?`<section class="sec" style="border-inline-start:4px solid var(--warn);padding-inline-start:10px"><h3>💸 اعتماد المصروفات · ${fmt(expPending().length)} بانتظار اعتمادك</h3>${expPending().map(x=>expCard(x,true)).join('')}</section>`:''}${due.length?`<div class="note" style="font-weight:700;font-size:1rem;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>✍️ عندك ${fmt(due.length)} تعديل أو حذف في دفترة يحتاج سببه${owner?'':'. ما يعتمده المدير العام إلا بعد السبب'}. اكتبه تحت كل واحد، أو سبب واحد للكل.</span>${due.length>1?`<button type="button" class="sm pri" id="bulkReason">سبب واحد لكل الـ ${fmt(due.length)}</button>`:''}</div>`:''}
   <div class="sechead"><h2>اعتماد التعديلات</h2><span class="sub">${owner?'أي تعديل أو حذف، في التطبيق أو في دفترة، يحتاج سبب واعتمادك':'تعديلاتك وحذفك، في التطبيق أو في دفترة، يحتاج سبب واعتماد المدير العام'}</span></div>
   <div class="card actions" style="justify-content:space-between"><span class="muted" style="font-size:.88rem">🔄 بيانات دفترة تتحدّث تلقائيًا كل 10 دقائق${sync&&sync.lastRun?` · آخر تحديث ${when(sync.lastRun)}`:' · لم يتم أول تحديث بعد'}</span>${owner?`<button type="button" class="sm pri" id="syncDaftra">تحديث من دفترة الآن</button>`:''}</div>
   ${owner?(()=>{const L=repChanges(day),E=L.filter(c=>c.action==='edit').length;return `<div class="card actions" style="justify-content:space-between;border-inline-start:4px solid var(--accent)"><span>📄 <b>التقرير اليومي · ${esc(dayLabel(day))}</b> · ${fmt(E)} تعديل · ${fmt(L.length-E)} حذف <span class="muted" style="font-size:.85rem">(غيّر اليوم من شريط التاريخ فوق)</span></span><button type="button" class="sm pri" data-chgpdf="${esc(day)}">تحميل التقرير PDF</button></div>`})():''}
@@ -1193,7 +1197,7 @@ const NAV_GROUPS=[
   {k:'prod',t:'الإنتاج',tabs:['orders','calc','production','issues','recipes','quality'],i:'<path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/>'},
   {k:'stock',t:'المخزون والمشتريات',tabs:['items','stock','purchases'],i:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'},
   {k:'sales',t:'المبيعات',tabs:['sales','myclients','itemsales','groups','leads','dormant','returns','targets','visits','samples'],i:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'},
-  {k:'fin',t:'المالية',tabs:['transfers','collections'],i:'<path d="M3 10l9-6 9 6z"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/>'},
+  {k:'fin',t:'المالية',tabs:['transfers','expenses','collections'],i:'<path d="M3 10l9-6 9 6z"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/>'},
   {k:'rep',t:'التقارير',tabs:['charts','report'],i:'<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'},
   {k:'admin',t:'الإدارة',tabs:['changes','team','users','ai','help'],i:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/>'}];
 let navOpen='',navView='';
@@ -1229,12 +1233,12 @@ function render(){
   navGroups();if(typeof lookNav==='function')lookNav();
   const roleLbl=R==='owner'?'المالك · كل الصلاحيات':R==='none'?'بدون صلاحية بعد':ROLES[R];
   $('#mode').textContent=mode==='loading'?'جارٍ تحميل البيانات…':mode==='cloud'?(canWrite?'البيانات مشتركة مع فريقك · '+roleLbl:'عرض فقط · لا تملك صلاحية التعديل'):'وضع محلي · البيانات محفوظة في هذا المتصفح فقط';
-  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,dormant:vDormant,myclients:vMyClients,groups:vGroups,leads:vLeads,visits:vVisits,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases,transfers:vTransfers,stock:vStock,recipes:vRecipes,production:vProduction}[view]||vToday;
+  const V={today:vToday,orders:vOrders,issues:vIssues,sales:vSales,returns:vReturns,collections:vCollections,items:vItems,charts:vCharts,calc:vCalc,report:vReport,users:vUsers,targets:vTargets,changes:vChanges,tasks:vTasks,samples:vSamples,itemsales:vItemSales,dormant:vDormant,myclients:vMyClients,groups:vGroups,leads:vLeads,visits:vVisits,team:vTeam,help:vHelp,ai:vAI,attendance:vAttendance,quality:vQuality,purchases:vPurchases,transfers:vTransfers,expenses:vExpenses,stock:vStock,recipes:vRecipes,production:vProduction}[view]||vToday;
   let h='';
   if(note) h+=`<div class="note">${esc(note)}</div>`;
   if(ready&&canDecide()){const n=pendingSamples().length;if(n)h+=`<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">🎁 ${fmt(n)} عينة بانتظار اعتمادك${notifBtn()}<a class="sm pri" href="#changes" style="padding:6px 12px;border-radius:8px;text-decoration:none">اعتمد الآن</a></div>`}
   if(ready)h+=ordBanner();
-  if(ready)h+=trfBanner();
+  if(ready)h+=trfBanner()+expBanner();
   if(ready)h+=chgReportBanner();
   if(ready&&view!=='team')h+=deptReportBanner();
   if(ready&&(view==='today'||view==='sales'))h+=repTargetBanner();
@@ -2090,8 +2094,9 @@ setInterval(()=>{if(LOCKED||mode!=='cloud')return;if(Date.now()-lastAct>idleMin(
 function personName(id){const p=PROFILES.find(x=>x.id===id);return p?(p.name||showLogin(p.email)||'مستخدم'):'مستخدم'}
 function paintAcct(){
   const n=PROFILES.filter(p=>p.role==='none').length,bd=$('#reqBadge');if(bd){bd.hidden=!(n&&myRole()==='owner');bd.textContent=n}
-  {const own=canDecide(),pc=own?pendingChanges().filter(seesChange).length+(typeof trfPending==='function'?trfPending().length:0):myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}
-    const tb=$('#trfBadge'),tn=own&&typeof trfPending==='function'?trfPending().length:0;if(tb){tb.hidden=!tn;tb.textContent=tn}}
+  {const own=canDecide(),pc=own?pendingChanges().filter(seesChange).length+(typeof trfPending==='function'?trfPending().length:0)+expPending().length:myReasonsDue().length,cb=$('#chgBadge');if(cb){cb.hidden=!pc;cb.textContent=own?pc:'✍️ '+pc}
+    const tb=$('#trfBadge'),tn=own&&typeof trfPending==='function'?trfPending().length:0;if(tb){tb.hidden=!tn;tb.textContent=tn}
+    const eb=$('#expBadge'),en=own?expPending().length:0;if(eb){eb.hidden=!en;eb.textContent=en}}
   {const qb=$('#qaBadge');if(qb&&S.quality){const n=qaNcrOpen().length;qb.hidden=!n;qb.textContent=n}}
   {const hb=$('#helpBadge');if(hb){const n=myOpenHelp().length+(canDecide()?pendingAI().filter(x=>x.kind==='ai').length:0);hb.hidden=!n;hb.textContent=n}const ab=$('#aiBadge');if(ab){const n=canDecide()?pendingAI().filter(x=>x.kind==='sug').length:0;ab.hidden=!n;ab.textContent=n}}
   {let fl=document.getElementById('helpFab');if(!fl){fl=document.createElement('a');fl.id='helpFab';fl.href='#help';fl.setAttribute('aria-label','المساعدة');fl.style.cssText='position:fixed;bottom:18px;left:18px;z-index:60;background:var(--accent,#7a4b2a);color:#fff;border-radius:999px;padding:12px 16px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(fl)}const n=MYPROFILE&&MYPROFILE.role!=='none'?myOpenHelp().length:0;fl.hidden=!MYPROFILE||MYPROFILE.role==='none'||view==='help';fl.textContent='🆘 مساعدة'+(n?' · '+n:'')}
