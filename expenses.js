@@ -47,10 +47,28 @@ function expCard(x,dec){const st=EXP_ST[x.status]||[x.status,''],busy=expRowBusy
     <div class="actions">${x.photo?`<button type="button" class="sm" data-exppic="${id}">${purIsPdf(x.photo)?'📄 ملف الفاتورة':'🖼️ صورة الفاتورة'}</button>`:'<span class="muted" style="font-size:.85rem">بدون صورة</span>'}
       ${rev?`<button type="button" class="sm pri" data-expok="${id}"${busy?' disabled':''}>${busy?'⏳ جارٍ التسجيل في دفترة…':'✓ اعتمد وسجّل في دفترة'}</button><button type="button" class="sm ghost" data-expno="${id}"${busy?' disabled':''}>✕ رفض</button>`:''}
       ${!dec&&mine&&x.status==='pending'?`<button type="button" class="sm ghost" data-expdel="${id}"${busy?' disabled':''}>✕ إلغاء</button>`:''}</div></div>`}
+/* months: the chosen month follows the work day until someone picks another one */
+const EXP_MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const expMonName=m=>`${EXP_MN[+m.slice(5,7)-1]||m} ${m.slice(0,4)}`;
+const expMonShift=(m,n)=>{const k=+m.slice(0,4)*12+(+m.slice(5,7)-1)+n;return `${Math.floor(k/12)}-${String(k%12+1).padStart(2,'0')}`};
+const expMon=()=>draft.exMon&&draft.exMonDay===day?draft.exMon:day.slice(0,7);
+const expMonMax=()=>[todayISO().slice(0,7),day.slice(0,7)].sort()[1];
+function expSetMon(m){if(!/^\d{4}-\d{2}$/.test(m)||m>expMonMax())return;draft.exMon=m;draft.exMonDay=day;render()}
+const expDayName=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'})}catch(e){return d}};
+function expMonths(mon){const ok=S.expenses.filter(x=>x.status!=='rejected'&&x.date),tot={},cnt={};ok.forEach(x=>{const m=x.date.slice(0,7);tot[m]=(tot[m]||0)+num(x.amount);cnt[m]=(cnt[m]||0)+1});
+  const max=expMonMax(),first=[...Object.keys(tot),expMonShift(max,-11),mon].sort()[0],opts=[];for(let m=max;m>=first&&opts.length<120;m=expMonShift(m,-1))opts.push(m);
+  const days={};ok.filter(x=>x.date.startsWith(mon)).forEach(x=>(days[x.date]=days[x.date]||[]).push(x));const D=Object.keys(days).sort().reverse(),years=opts.filter(m=>tot[m]);
+  return `<section class="sec" id="expMonths"><div class="sechead"><h3>📅 مصروفات ${expMonName(mon)}</h3>${D.length?'<button type="button" class="sm" data-expprint="month">🖨️ PDF الشهر</button>':''}</div>
+    <div class="card" style="display:flex;gap:8px;align-items:center"><button type="button" class="sm" data-exmon="${expMonShift(mon,-1)}" aria-label="الشهر السابق">→ السابق</button>
+      <select data-exmonsel="1" aria-label="اختر الشهر" style="flex:1;min-width:0;font-weight:700">${opts.map(m=>`<option value="${m}"${m===mon?' selected':''}>${expMonName(m)}</option>`).join('')}</select>
+      <button type="button" class="sm" data-exmon="${expMonShift(mon,1)}" aria-label="الشهر التالي"${mon>=max?' disabled':''}>التالي ←</button></div>
+    ${D.length?`<div class="card" style="display:flex;flex-direction:column;margin-top:10px">${D.map(d=>`<details style="border-bottom:1px solid var(--line)"><summary style="cursor:pointer;padding:12px 0"><span style="display:inline-flex;justify-content:space-between;gap:8px;width:calc(100% - 24px);vertical-align:middle"><span>${esc(expDayName(d))} <small class="muted">· ${fmt(days[d].length)} مصروف</small></span><b style="white-space:nowrap">${expMoney(expSum(days[d]))}</b></span></summary><div style="display:flex;flex-direction:column;gap:8px;padding-bottom:12px">${days[d].map(x=>expCard(x,false)).join('')}</div></details>`).join('')}
+      <div style="display:flex;justify-content:space-between;padding-top:12px"><b>إجمالي ${expMonName(mon)}</b><b>${expMoney(tot[mon])}</b></div></div>`:`<p class="muted">ما فيه مصروفات مسجّلة في ${expMonName(mon)}.</p>`}</section>
+  ${years.length?`<section class="sec"><h3>إجمالي كل شهر</h3><div class="card" style="display:flex;flex-direction:column;gap:6px">${years.map(m=>`<button type="button" class="${m===mon?'pri':'ghost'}" data-exmon="${m}" aria-pressed="${m===mon}" style="display:flex;justify-content:space-between;gap:8px;min-height:46px"><span>${expMonName(m)} · ${fmt(cnt[m])} مصروف</span><b>${expMoney(tot[m])}</b></button>`).join('')}</div></section>`:''}`}
 function vExpenses(){
   if(!expCan())return '<div class="note">المصروفات اليومية للموظفين المصرّح لهم والإدارة.</div>';
   const dec=canDecide(),all=[...S.expenses].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),ok=x=>x.status!=='rejected';
-  const mon=day.slice(0,7),D=all.filter(x=>x.date===day),Dok=D.filter(ok),M=all.filter(x=>ok(x)&&String(x.date||'').startsWith(mon)),wait=all.filter(x=>x.status==='pending'||x.status==='posting');
+  const mon=expMon(),D=all.filter(x=>x.date===day),Dok=D.filter(ok),M=all.filter(x=>ok(x)&&String(x.date||'').startsWith(mon)),wait=all.filter(x=>x.status==='pending'||x.status==='posting');
   const by={};M.forEach(x=>by[x.type]=(by[x.type]||0)+num(x.amount));const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=rows.length?rows[0][1]:1;
   if((draft.exType==='advance'||(dec&&wait.some(x=>x.type==='advance')))&&!EXP_ADV&&!expAdvBusy&&expAll()&&!draft.exAdvTried){draft.exAdvTried=true;setTimeout(expAdvLoad,0)}
   const f=draft.exPhoto,srcs=expSrcs();if(draft.exSrc&&!srcs.includes(draft.exSrc))draft.exSrc='';if(!draft.exSrc&&myRole()==='rep')draft.exSrc='mybox';
@@ -70,10 +88,11 @@ function vExpenses(){
   return `<div class="sechead"><h2>💸 المصروفات اليومية</h2><span class="sub">${expAll()?'كل مصروف ينرفع للإدارة، وبعد الاعتماد يتسجّل في دفترة':'سجّل مصروفك، والإدارة تعتمده. تشوف مصروفاتك أنت فقط'}</span></div>
   <div class="kpis"><div class="kpi" style="--c:var(--accent)"><span class="lb">مصروفات ${esc(dayLabel(day))}</span><span class="v">${fmt(Math.round(expSum(Dok)*100)/100)}</span><span class="s">ر.س · ${fmt(Dok.length)} مصروف</span></div>
     <div class="kpi" style="--c:var(--warn)"><span class="lb">بانتظار الاعتماد</span><span class="v">${fmt(wait.length)}</span><span class="s">${expMoney(expSum(wait))}</span></div>
-    <div class="kpi" style="--c:var(--good)"><span class="lb">إجمالي ${esc(mon)}</span><span class="v">${fmt(Math.round(expSum(M)*100)/100)}</span><span class="s">ر.س · ${fmt(M.length)} مصروف</span></div></div>
+    <div class="kpi" style="--c:var(--good)"><span class="lb">إجمالي ${expMonName(mon)}</span><span class="v">${fmt(Math.round(expSum(M)*100)/100)}</span><span class="s">ر.س · ${fmt(M.length)} مصروف</span></div></div>
   ${dec?waitS+form:form+waitS}
   <section class="sec"><div class="sechead"><h3>المعتمد والمرفوض · ${esc(dayLabel(day))}</h3>${Dok.length?`<button type="button" class="sm" data-expprint="day">🖨️ PDF اليوم</button>`:''}</div>${rest.length?rest.map(x=>expCard(x,false)).join(''):'<p class="muted">ما فيه مصروفات معتمدة أو مرفوضة في هذا اليوم.</p>'}</section>
-  ${rows.length?`<section class="sec"><div class="sechead"><h3>حسب النوع · ${esc(mon)}</h3><button type="button" class="sm" data-expprint="month">🖨️ PDF الشهر</button></div><div class="card" style="display:flex;flex-direction:column;gap:10px">${rows.map(([k,v])=>`<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${expType(k).i} ${esc(expType(k).t)}</span><b>${expMoney(v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:4px;background:var(--accent);width:${Math.max(2,Math.round(v*100/max))}%"></div></div></div>`).join('')}</div></section>`:''}`}
+  ${expMonths(mon)}
+  ${rows.length?`<section class="sec"><h3>حسب النوع · ${expMonName(mon)}</h3><div class="card" style="display:flex;flex-direction:column;gap:10px">${rows.map(([k,v])=>`<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${expType(k).i} ${esc(expType(k).t)}</span><b>${expMoney(v)}</b></div><div style="height:6px;border-radius:4px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:4px;background:var(--accent);width:${Math.max(2,Math.round(v*100/max))}%"></div></div></div>`).join('')}</div></section>`:''}`}
 /* the banner on top of every page for management while expenses wait */
 function expBanner(){if(!canDecide()||!S.expenses||view==='expenses')return '';const P=expPending();if(!P.length)return '';
   return `<div class="note" style="font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-inline-start:4px solid var(--warn)">💸 ${fmt(P.length)} مصروف بانتظار اعتمادك · ${expMoney(expSum(P))}<a class="sm pri" href="#expenses" style="padding:6px 12px;border-radius:8px;text-decoration:none">راجع الآن</a></div>`}
@@ -105,21 +124,23 @@ function expDecide(id,ok){const x=byId('expenses',id);if(!x)return;
   if(type==='advance'&&!person){toast('اختر الموظف صاحب السلفة');return}
   if(!confirm(`اعتماد المصروف وتسجيله في دفترة:\nالنوع: ${expType(type).t}\nالمبلغ: ${expMoney(x.amount)}\nالتاريخ: ${x.date}\nمن: ${(EXP_SRC[src]||'').replace(/^\S+ /,'')}\n\nمتأكد؟`))return;
   expRow(id,{action:'approve',type,src,person},d=>d.check?'⚠️ تسجّل في دفترة لكن المبلغ أو الضريبة ما يطابق. راجعه':`✓ تسجّل المصروف في دفترة${d.daftraNo?' برقم '+d.daftraNo:''}`)}
-function expPrint(kind){const mon=day.slice(0,7),L=S.expenses.filter(x=>x.status!=='rejected'&&(kind==='day'?x.date===day:String(x.date||'').startsWith(mon))).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
+function expPrint(kind){const mon=expMon(),L=S.expenses.filter(x=>x.status!=='rejected'&&(kind==='day'?x.date===day:String(x.date||'').startsWith(mon))).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
   if(!L.length){toast('ما فيه مصروفات للطباعة');return}
   const by={};L.forEach(x=>{const k=expType(x.type).t;by[k]=(by[k]||0)+num(x.amount)});const n=v=>fmt(Math.round(num(v)*100)/100),no=s=>String(s||'').replace(/^\S+ /,'');
   printHTML(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مصروفات ${esc(kind==='day'?day:mon)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}.sub{color:#666}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #bbb;padding:5px 7px;text-align:start}th{background:#f1ece4}td.n{text-align:center;white-space:nowrap}tr{break-inside:avoid}</style></head><body>
-  ${brandHead(kind==='day'?'زيزكوكيز · المصروفات اليومية':'زيزكوكيز · مصروفات الشهر',`${esc(kind==='day'?day:mon)} · ${fmt(L.length)} مصروف`)}
+  ${brandHead(kind==='day'?'زيزكوكيز · المصروفات اليومية':'زيزكوكيز · مصروفات الشهر',`${esc(kind==='day'?day:expMonName(mon))} · ${fmt(L.length)} مصروف`)}
   <table><tr><th>#</th><th>التاريخ</th><th>النوع</th><th>الملاحظة</th><th>من</th><th>سجّله</th><th>الحالة</th><th>دفترة</th><th>المبلغ</th></tr>${L.map((x,i)=>`<tr><td class="n">${i+1}</td><td class="n">${esc(x.date)}</td><td>${esc(expName(x))}</td><td>${esc(x.note||'')}</td><td>${esc(no(EXP_SRC[x.src]))}</td><td>${esc(x.byName||'')}</td><td>${x.status==='approved'?'معتمد':'بانتظار الاعتماد'}</td><td class="n">${esc(x.daftraNo||'—')}</td><td class="n">${n(x.amount)}</td></tr>`).join('')}<tr><th colspan="8">الإجمالي</th><td class="n"><b>${n(expSum(L))}</b></td></tr></table>
   <table style="width:60%"><tr><th>حسب النوع</th><th>المبلغ</th></tr>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${n(v)}</td></tr>`).join('')}</table></body></html>`)}
 /* this module's own events */
 document.addEventListener('submit',e=>{if(e.target.id==='fExp'){e.preventDefault();expSave()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='ex-cam'||t.id==='ex-file'){expPick(t.files&&t.files[0]);t.value='';return}
+  if(t.dataset&&t.dataset.exmonsel){expSetMon(t.value);return}
   if(t.id==='ex-v'){draft.exVat=t.checked;return}
   if(t.dataset&&t.dataset.exrt){const w=document.getElementById('exr-pw-'+t.dataset.exrt);if(w)w.hidden=t.value!=='advance';if(t.value==='advance')expAdvLoad()}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.extype){draft.exType=d.extype;if(d.extype==='advance')draft.exAdvTried=false;render();return}
   if(d.exsrc){draft.exSrc=d.exsrc;render();return}
+  if(d.exmon){expSetMon(d.exmon);return}
   if(d.exnopic){draft.exPhoto='';draft.exFile='';render();return}
   if(d.exppic){const x=byId('expenses',d.exppic);picOpen('daftra-expense',d.exppic,x&&x.photo,'صورة الفاتورة');return}
   if(d.expok){expDecide(d.expok,true);return}
