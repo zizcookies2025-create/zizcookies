@@ -84,23 +84,32 @@ function cntKpis(st){const C=stkCounts(st),has=p=>C[p.id]!==undefined&&C[p.id]!=
 function cntPaint(id){const st=+draft.stkStore,p=STK&&STK.products.find(x=>x.id===+id);if(!p)return;
   const c=document.querySelector(`[data-cntd="${p.id}"]`),k=document.querySelector('[data-cntkpi]'),b=document.querySelector('[data-stksave]');
   if(c)c.innerHTML=cntDiff(p,st);if(k)k.innerHTML=cntKpis(st);if(b&&!stkBusy){b.disabled=!cntFilled(st);b.textContent=cntSendTxt(st)}}
+/* item categories come from Daftra; until the server sends them, finished products and materials are told apart by the app's own list */
+const CNT_CATS=['المنتجات','المواد الخام','المواد المساعدة','المواد'],CNT_NOCAT='بدون تصنيف';
+function catOf(p){if(p.cat)return p.cat;if(STK.products.some(x=>x.cat))return CNT_NOCAT;return S.products.some(x=>+x.daftraId===p.id)?'المنتجات':'المواد'}
+const catRank=c=>{const i=CNT_CATS.indexOf(c);return c===CNT_NOCAT?99:i<0?50:i};
+function cntCats(L){const M=new Map();L.forEach(p=>{const c=catOf(p);M.set(c,(M.get(c)||0)+1)});return [...M].sort((a,b)=>catRank(a[0])-catRank(b[0])||a[0].localeCompare(b[0],'ar'))}
 function cntSheet(){
   const st=+draft.stkStore,store=STK.stores.find(s=>s.id===st)||{},C=stkCounts(),q=String(draft.stkQ||'').trim(),has=p=>C[p.id]!==undefined&&C[p.id]!=='';
   const entered=STK.products.filter(has);
-  const prods=STK.products.filter(p=>q?p.name.includes(q)||String(p.code).includes(q):draft.stkAll||stkHas(p.bal[st])||has(p));
+  const base=STK.products.filter(p=>q?p.name.includes(q)||String(p.code).includes(q):draft.stkAll||stkHas(p.bal[st])||has(p));
   const pend=cntPending().filter(x=>+x.store_id===st).length;
-  const rows=prods.map(p=>{const sys=p.bal[st]||0,v=C[p.id],h=has(p);return `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">${esc(p.name)}${p.code?` <small class="muted">#${esc(p.code)}</small>`:''}</td>
+  const cats=cntCats(base),cat=cats.some(c=>c[0]===draft.cntCat)?draft.cntCat:'',prods=cat?base.filter(p=>catOf(p)===cat):base;
+  const chip=(k,t,n)=>`<button type="button" class="sm${k===cat?' pri':''}" data-cntcat="${esc(k)}" aria-pressed="${k===cat}">${esc(t)} (${fmt(n)})</button>`;
+  const row=p=>{const sys=p.bal[st]||0,v=C[p.id],h=has(p);return `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">${esc(p.name)}${p.code?` <small class="muted">#${esc(p.code)}</small>`:''}</td>
       <td style="padding:6px 8px;text-align:center">${fmt(sys)}</td>
-      <td style="padding:4px 8px;text-align:center"><input id="sk-${p.id}" data-stkc="${p.id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(h?v:'')}" placeholder="—" aria-label="الكمية الفعلية لـ ${esc(p.name)}" style="width:88px;text-align:center"><div data-cntd="${p.id}" style="font-weight:700;font-size:.9rem;min-height:1.4em">${cntDiff(p,st)}</div></td></tr>`}).join('');
+      <td style="padding:4px 8px;text-align:center"><input id="sk-${p.id}" data-stkc="${p.id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(h?v:'')}" placeholder="—" aria-label="الكمية الفعلية لـ ${esc(p.name)}" style="width:88px;text-align:center"><div data-cntd="${p.id}" style="font-weight:700;font-size:.9rem;min-height:1.4em">${cntDiff(p,st)}</div></td></tr>`};
+  const rows=cats.filter(c=>!cat||c[0]===cat).map(c=>`<tr><th colspan="3" scope="colgroup" style="text-align:start;padding:7px 8px;background:color-mix(in srgb,var(--accent) 12%,transparent)">${esc(c[0])} <small class="muted">${fmt(c[1])} صنف</small></th></tr>`+base.filter(p=>catOf(p)===c[0]).map(row).join('')).join('');
   return `<div class="sechead"><h2>📋 جرد ${esc(store.name||'')}</h2><button type="button" class="sm" data-cntback="1">→ كل المستودعات</button></div>
   ${pend?`<div class="note">فيه ${fmt(pend)} جرد لهذا المستودع ينتظر الاعتماد. راجعه قبل ما ترسل جرد جديد.</div>`:''}
   <div class="kpis" data-cntkpi="1">${cntKpis(st)}</div>
   <section class="sec"><div class="entry card">
     <div class="fld" style="grid-column:1/-1"><label for="stk-q">بحث</label><input id="stk-q" value="${esc(draft.stkQ||'')}" placeholder="اسم الصنف أو الكود"></div>
+    ${cats.length>1?`<div class="actions" role="group" aria-label="التصنيف" style="grid-column:1/-1;flex-wrap:wrap">${chip('','كل التصنيفات',base.length)}${cats.map(c=>chip(c[0],c[0],c[1])).join('')}</div>`:''}
     <div class="actions" style="grid-column:1/-1;justify-content:space-between"><span class="muted" style="font-size:.88rem">${q?`نتائج البحث: ${fmt(prods.length)} صنف`:draft.stkAll?`كل الأصناف: ${fmt(prods.length)}`:`الأصناف اللي لها رصيد هنا: ${fmt(prods.length)}`}</span><span class="actions">${stkAllBtn()}<button type="button" class="sm" data-stkload="1"${stkLoading?' disabled':''}>🔄 تحديث الأرصدة</button></span></div>
     <div style="grid-column:1/-1"><div style="overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px"><table class="tbl" style="width:100%;border-collapse:collapse;font-size:.92rem">
-    <thead style="position:sticky;top:0;background:var(--surface,#fff);z-index:1"><tr><th style="text-align:start;padding:8px">الصنف</th><th style="padding:8px">رصيد دفترة</th><th style="padding:8px">الكمية الفعلية والفرق</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="muted" style="padding:10px">${q?'ما فيه أصناف مطابقة للبحث':'ما فيه أصناف لها رصيد في هذا المستودع. اضغط "إظهار كل الأصناف" لو لقيت فيه شي.'}</td></tr>`}</tbody></table></div>
-    <small class="muted">الصنف الفاضي ما يتغيّر. إذا الصنف خلص اكتب 0. الكميات محفوظة في هذا الجهاز لين ترسل الجرد.</small></div>
+    <thead style="position:sticky;top:0;background:var(--surface,#fff);z-index:1"><tr><th style="text-align:start;padding:8px">الصنف</th><th style="padding:8px">رصيد دفترة</th><th style="padding:8px">الفعلي والفرق</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="muted" style="padding:10px">${q?'ما فيه أصناف مطابقة للبحث':'ما فيه أصناف لها رصيد في هذا المستودع. اضغط "إظهار كل الأصناف" لو لقيت فيه شي.'}</td></tr>`}</tbody></table></div>
+    <small class="muted">الصنف الفاضي ما يتغيّر. إذا الصنف خلص اكتب 0. الكميات محفوظة في هذا الجهاز لين ترسل الجرد، والإرسال يشمل كل التصنيفات.</small></div>
     <div class="fld" style="grid-column:1/-1"><label for="stk-n">ملاحظات</label><input id="stk-n" value="${esc(draft.stkNote||'')}" placeholder="مثال: جرد نهاية الشهر"></div>
     <div class="actions" style="grid-column:1/-1;justify-content:space-between"><button type="button" class="sm ghost" data-stkclear="1">مسح الكميات</button>
       <button type="button" class="pri" data-stksave="1"${stkBusy||!entered.length?' disabled':''}>${stkBusy?'⏳ جارٍ الحفظ…':cntSendTxt(st)}</button></div>
@@ -136,14 +145,14 @@ async function stkDecide(id,apply){
     if(error||!data||!data.ok){toast(stkErr(data));return}
     if(apply){toast(data.failed?`⚠️ تسجّلت ${fmt(data.posted)} حركة، و${fmt(data.failed)} ما تسجّلت. شوف التفاصيل`:`✓ تمت التسوية في دفترة (${fmt(data.posted)} حركة)`);stkLoad(true)}else toast('تم رفض الجرد');
   }catch(e){toast(stkErr())}finally{stkBusy=false;render()}}
-function stkPrint(id){const x=byId('stock',id);if(!x)return;const [t]=STK_ST[x.status]||[x.status];
+function stkPrint(id){const x=byId('stock',id);if(!x)return;const lc=l=>{if(l.cat)return l.cat;const p=STK&&STK.products.find(q=>q.id===+l.product_id);return p?catOf(p):''},PL=[...(x.lines||[])].sort((a,b)=>catRank(lc(a))-catRank(lc(b)));const [t]=STK_ST[x.status]||[x.status];
   printHTML(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جرد ${esc(x.store)} ${esc(x.date)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#222;font-size:11px;margin:0}.sub{color:#666}
   table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #bbb;padding:4px 6px;text-align:start}th{background:#f1ece4}td.n{text-align:center}.sig{display:flex;gap:30px;margin-top:28px}.sig div{flex:1;border-top:1px solid #999;padding-top:4px;text-align:center}</style></head><body>
   ${brandHead('زيزكوكيز · محضر جرد مخزون <small style="font-size:11px;color:#666">STK</small>',`${esc(x.store)} · ${esc(x.date)} · مرجع ${esc(x.id)} · الحالة: ${esc(t)}`)}
   <table><tr><th>جرده</th><td>${esc(x.byName||'')}</td><th>${x.status==='rejected'?'رفضه':'اعتمده'}</th><td>${esc(x.decidedByName||'—')}</td></tr><tr><th>ملاحظات</th><td colspan="3">${esc(x.note||'')}</td></tr></table>
-  <table><tr><th>#</th><th>الصنف</th><th>رصيد دفترة</th><th>الكمية الفعلية</th><th>الفرق</th><th>التكلفة</th><th>قيمة الفرق</th></tr>
-  ${(x.lines||[]).map((l,i)=>`<tr><td class="n">${i+1}</td><td>${esc(l.name)}</td><td class="n">${fmt(l.system)}</td><td class="n">${fmt(l.counted)}</td><td class="n">${l.diff>0?'+':''}${fmt(l.diff)}</td><td class="n">${fmt(l.cost)}</td><td class="n">${fmt(Math.round(l.diff*l.cost*100)/100)}</td></tr>`).join('')}
-  <tr><th colspan="6">إجمالي قيمة الفرق</th><td class="n"><b>${fmt(Math.round((x.value||0)*100)/100)}</b></td></tr></table>
+  <table><tr><th>#</th><th>الصنف</th><th>التصنيف</th><th>رصيد دفترة</th><th>الكمية الفعلية</th><th>الفرق</th><th>التكلفة</th><th>قيمة الفرق</th></tr>
+  ${PL.map((l,i)=>`<tr><td class="n">${i+1}</td><td>${esc(l.name)}</td><td>${esc(lc(l))}</td><td class="n">${fmt(l.system)}</td><td class="n">${fmt(l.counted)}</td><td class="n">${l.diff>0?'+':''}${fmt(l.diff)}</td><td class="n">${fmt(l.cost)}</td><td class="n">${fmt(Math.round(l.diff*l.cost*100)/100)}</td></tr>`).join('')}
+  <tr><th colspan="7">إجمالي قيمة الفرق</th><td class="n"><b>${fmt(Math.round((x.value||0)*100)/100)}</b></td></tr></table>
   <div class="sig"><div>أمين المستودع</div><div>المحاسب</div><div>اعتماد المدير</div></div></body></html>`)}
 /* this module's own events */
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.stkc!==undefined){stkCounts()[t.dataset.stkc]=t.value;cntKeep();cntPaint(t.dataset.stkc);return}
@@ -152,9 +161,10 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.s
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='cnt-log'){draft.cntLog=t.value;render();return}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;
   if(b.dataset.stkload){stkLoad(true);return}
-  if(b.dataset.cntopen){draft.stkStore=+b.dataset.cntopen;draft.cntOpen=true;draft.stkQ='';draft.stkNote='';cntNoRestore();render();window.scrollTo({top:0});return}
+  if(b.dataset.cntopen){draft.stkStore=+b.dataset.cntopen;draft.cntOpen=true;draft.cntCat='';draft.stkQ='';draft.stkNote='';cntNoRestore();render();window.scrollTo({top:0});return}
   if(b.dataset.cntback){draft.cntOpen=false;draft.stkQ='';cntNoRestore();render();window.scrollTo({top:0});return}
   if(b.dataset.stkall){draft.stkAll=!draft.stkAll;document.querySelectorAll('[id^="sk-"]').forEach(el=>el.removeAttribute('id'));render();return}
+  if(b.dataset.cntcat!==undefined){draft.cntCat=b.dataset.cntcat;cntNoRestore();render();return}
   if(b.dataset.stksave){stkSave();return}
   if(b.dataset.stkclear){if(confirm('مسح كل الكميات المكتوبة لهذا المستودع؟')){draft.stkC[String(draft.stkStore)]={};cntKeep();document.querySelectorAll('[id^="sk-"]').forEach(el=>el.removeAttribute('id'));render()}return}
   if(b.dataset.stkapply){stkDecide(b.dataset.stkapply,true);return}
