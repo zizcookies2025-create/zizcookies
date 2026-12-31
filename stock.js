@@ -34,9 +34,11 @@ function finStockBlock(raw){
   const r2=n=>Math.round(n*100)/100,head=`<div class="sechead"><h3>${raw?'🧂 رصيد المواد لكل مستودع':'📦 رصيد المنتج التام لكل مستودع'}</h3>${stkBalNote()}</div>`;
   if(!STK)return `<section class="sec">${head}<p class="muted">${stkLoading?'⏳ جارٍ تحميل الأرصدة من دفترة…':'ما تحمّلت الأرصدة من دفترة. اضغط "تحديث الأرصدة".'}</p></section>`;
   const fin=new Set(S.products.filter(p=>p.daftraId).map(p=>+p.daftraId)),P=STK.products.filter(p=>fin.has(p.id)===!raw),neg=[];
-  const cards=STK.stores.map(s=>{const L=P.map(p=>({n:p.name,q:r2(p.bal[s.id]||0)}));L.filter(x=>x.q<0).forEach(x=>neg.push(`${x.n} (${s.name}: ${fmt(x.q)})`));
+  const cards=STK.stores.map(s=>{const L=P.map(p=>({n:p.name,c:catOf(p),q:r2(p.bal[s.id]||0)}));L.filter(x=>x.q<0).forEach(x=>neg.push(`${x.n} (${s.name}: ${fmt(x.q)})`));
     const R=L.filter(x=>x.q>0).sort((a,b)=>b.q-a.q);if(!R.length)return '';
-    return `<details class="card" open><summary style="cursor:pointer;font-weight:700">${esc(s.name)} <span class="chip done">${fmt(R.length)} صنف</span></summary><div style="margin-top:8px">${tbl('<th>الصنف</th><th class="n">الرصيد</th>',R.map(x=>`<tr><td>${esc(x.n)}</td><td class="n"><b>${fmt(x.q)}</b></td></tr>`),'','')}</div></details>`}).filter(Boolean);
+    const line=x=>`<tr><td>${esc(x.n)}</td><td class="n"><b>${fmt(x.q)}</b></td></tr>`,cs=[...new Set(R.map(x=>x.c))].sort((a,b)=>catRank(a)-catRank(b)||a.localeCompare(b,'ar'));
+    const body=raw?cs.flatMap(c=>{const G=R.filter(x=>x.c===c);return [`<tr><th colspan="2" scope="colgroup" style="text-align:start;background:color-mix(in srgb,var(--accent) 12%,transparent)">${esc(c)} <small class="muted">${fmt(G.length)} صنف</small></th></tr>`,...G.map(line)]}):R.map(line);
+    return `<details class="card" open><summary style="cursor:pointer;font-weight:700">${esc(s.name)} <span class="chip done">${fmt(R.length)} صنف</span></summary><div style="margin-top:8px">${tbl('<th>الصنف</th><th class="n">الرصيد</th>',body,'','')}</div></details>`}).filter(Boolean);
   return `<section class="sec">${head}<span class="muted" style="font-size:.85rem">الأصناف اللي لها رصيد فقط، حسب دفترة الآن.</span>
   ${cards.length?`<div class="grid2">${cards.join('')}</div>`:`<p class="muted">${raw?'ما فيه مواد لها رصيد في دفترة.':'ما فيه منتج تام له رصيد في دفترة.'}</p>`}
   ${neg.length?`<div class="note">⚠️ رصيد بالسالب في دفترة: ${esc(neg.join('، '))}</div>`:''}</section>`}
@@ -85,7 +87,7 @@ function cntPaint(id){const st=+draft.stkStore,p=STK&&STK.products.find(x=>x.id=
   const c=document.querySelector(`[data-cntd="${p.id}"]`),k=document.querySelector('[data-cntkpi]'),b=document.querySelector('[data-stksave]');
   if(c)c.innerHTML=cntDiff(p,st);if(k)k.innerHTML=cntKpis(st);if(b&&!stkBusy){b.disabled=!cntFilled(st);b.textContent=cntSendTxt(st)}}
 /* item categories come from Daftra; until the server sends them, finished products and materials are told apart by the app's own list */
-const CNT_CATS=['المنتجات','المواد الخام','المواد المساعدة','المواد'],CNT_NOCAT='بدون تصنيف';
+const CNT_CATS=['المنتجات','المواد الخام','المواد المساعدة','المواد'],CNT_NOCAT='غيرها';
 function catOf(p){if(p.cat)return p.cat;if(STK.products.some(x=>x.cat))return CNT_NOCAT;return S.products.some(x=>+x.daftraId===p.id)?'المنتجات':'المواد'}
 const catRank=c=>{const i=CNT_CATS.indexOf(c);return c===CNT_NOCAT?99:i<0?50:i};
 function cntCats(L){const M=new Map();L.forEach(p=>{const c=catOf(p);M.set(c,(M.get(c)||0)+1)});return [...M].sort((a,b)=>catRank(a[0])-catRank(b[0])||a[0].localeCompare(b[0],'ar'))}
